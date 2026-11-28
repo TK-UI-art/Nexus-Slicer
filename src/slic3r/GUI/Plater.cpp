@@ -3815,6 +3815,35 @@ Sidebar::Sidebar(Plater *parent)
         CallAfter([this] { p->nexus_apply_card_colours(); });
     });
     p->nexus_apply_card_colours();
+    // Nexus: the padding of a card takes clicks too: one beside or above the card's title row folds the card as a
+    // click on the title would, so a card has no dead border around its title.
+    p->scrolled->Bind(wxEVT_LEFT_DOWN, [this](wxMouseEvent& e) {
+        e.Skip();
+        const int pad = FromDIP(NEXUS_CARD_PAD);
+        for (const auto& card : p->nexus_cards) {
+            wxWindow* title = nullptr;
+            wxRect    rc;
+            for (wxWindow* w : card)
+                if (w != nullptr && w->IsShown()) {
+                    if (title == nullptr)
+                        title = w;
+                    rc = rc.IsEmpty() ? w->GetRect() : rc.Union(w->GetRect());
+                }
+            if (title == nullptr)
+                continue;
+            rc.Inflate(pad);
+            wxRect title_band = title->GetRect();
+            title_band.Inflate(pad, 0);
+            title_band.SetTop(rc.GetTop());
+            if (!rc.Contains(e.GetPosition()) || e.GetY() > title_band.GetBottom())
+                continue;
+            wxMouseEvent click(e);
+            click.SetEventObject(title);
+            click.SetPosition(title->ScreenToClient(p->scrolled->ClientToScreen(e.GetPosition())));
+            title->GetEventHandler()->ProcessEvent(click);
+            return;
+        }
+    });
     // The red ring of the steps still open: |sin| peaks at a quarter and three quarters of the 1.1 s.
     p->warn_timer.SetOwner(p->scrolled);
     p->scrolled->Bind(wxEVT_TIMER, [this](wxTimerEvent&) {
@@ -3854,9 +3883,6 @@ Sidebar::Sidebar(Plater *parent)
                               std::make_pair(wxColour(NEXUS_ACCENT), (int) StateColor::Normal));
     p->btn_slice_sidebar->SetBackgroundColor(slice_bg);
     p->btn_slice_sidebar->SetBorderColor(slice_bg);
-#ifdef __WXOSX__
-    p->btn_slice_sidebar->Bind(wxEVT_ERASE_BACKGROUND, [](wxEraseEvent&) {}); // round ends over the 3D view
-#endif
     p->btn_slice_sidebar->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
         MainFrame* mainframe = wxGetApp().mainframe;
         if (!mainframe)
@@ -3891,9 +3917,6 @@ Sidebar::Sidebar(Plater *parent)
     p->btn_slice_option_sidebar->SetBorderColor(slice_bg);
     p->btn_slice_option_sidebar->SetMinSize(wxSize(FromDIP(NEXUS_BAR_HEIGHT), FromDIP(NEXUS_BAR_HEIGHT)));
     p->btn_slice_option_sidebar->SetCornerRadius(FromDIP(NEXUS_BAR_HEIGHT / 2));
-#ifdef __WXOSX__
-    p->btn_slice_option_sidebar->Bind(wxEVT_ERASE_BACKGROUND, [](wxEraseEvent&) {}); // round over the 3D view
-#endif
     p->btn_slice_option_sidebar->SetToolTip(_L("Choose what to slice and how to print or export"));
     p->btn_slice_option_sidebar->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
         MainFrame* mainframe = wxGetApp().mainframe;

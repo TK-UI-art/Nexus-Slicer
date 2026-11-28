@@ -2431,9 +2431,6 @@ wxBoxSizer* MainFrame::create_side_tools()
         btn->SetBorderColor(StateColor(wxColour(NEXUS_CARD_LINE)));
         btn->SetMinSize(wxSize(FromDIP(36), FromDIP(36)));
         btn->SetCornerRadius(FromDIP(18));
-#ifdef __WXOSX__
-        btn->Bind(wxEVT_ERASE_BACKGROUND, [](wxEraseEvent&) {}); // round over the 3D view, where the tab bar floats
-#endif
         btn->SetToolTip(tooltip);
         btn->Bind(wxEVT_BUTTON, [action](wxCommandEvent&) { action(); });
         sizer->Add(btn, 0, wxLEFT | wxALIGN_CENTER_VERTICAL, FromDIP(8));

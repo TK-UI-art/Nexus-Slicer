@@ -57,6 +57,15 @@ bool StaticBox::Create(wxWindow* parent, wxWindowID id, const wxPoint& pos, cons
     state_handler.attach({&border_color, &background_color, &background_color2});
     state_handler.update_binds();
     SetBackgroundColour(GetParentBackgroundColor(parent));
+#ifdef __WXOSX__
+    // Nexus: macOS fills a window's rectangle with its background colour before painting it, which showed as
+    // square corners around a rounded box wherever that colour differs from what lies behind. A rounded box that
+    // paints its own fill leaves the rest unerased, so its corners show the parent through them.
+    Bind(wxEVT_ERASE_BACKGROUND, [this](wxEraseEvent& e) {
+        if (radius <= 0 || (background_color.count() == 0 && background_color2.count() == 0))
+            e.Skip();
+    });
+#endif
     return true;
 }
 

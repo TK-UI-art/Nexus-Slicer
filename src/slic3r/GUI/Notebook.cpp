@@ -31,7 +31,12 @@ wxDEFINE_EVENT(wxCUSTOMEVT_NOTEBOOK_SEL_CHANGED, wxCommandEvent);
 
 // Nexus: the pill around the main tabs (Web-Slicer mode switch), rounded to half its height; its padding in DIP.
 static constexpr int TAB_PILL_RADIUS = -1;
+#ifdef __WXOSX__
 static constexpr int TAB_PILL_PAD    = 5;
+#else
+// The square corners of the tabs' windows paint there: with this padding they stay inside the pill's round ends.
+static constexpr int TAB_PILL_PAD    = 7;
+#endif
 
 ButtonsListCtrl::ButtonsListCtrl(wxWindow *parent, wxBoxSizer* side_tools) :
     wxControl(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxBORDER_NONE | wxTAB_TRAVERSAL)
@@ -91,6 +96,34 @@ ButtonsListCtrl::ButtonsListCtrl(wxWindow *parent, wxBoxSizer* side_tools) :
         }
         Slic3r::GUI::nexus_paint_cards(this, dc, {std::vector<wxWindow*>(m_pageButtons.begin(), m_pageButtons.end())}, TAB_PILL_RADIUS,
                                        TAB_PILL_PAD);
+    });
+    // Nexus: the whole pill takes clicks: one in its padding or between two tabs selects the nearest tab.
+    Bind(wxEVT_LEFT_DOWN, [this](wxMouseEvent& e) {
+        e.Skip();
+        wxRect pill;
+        for (const Button* btn : m_pageButtons)
+            if (btn->IsShown())
+                pill = pill.IsEmpty() ? btn->GetRect() : pill.Union(btn->GetRect());
+        pill.Inflate(FromDIP(TAB_PILL_PAD));
+        if (!pill.Contains(e.GetPosition()))
+            return;
+        Button* nearest  = nullptr;
+        int     distance = 0;
+        for (Button* btn : m_pageButtons) {
+            if (!btn->IsShown())
+                continue;
+            const wxRect rc = btn->GetRect();
+            const int    d  = std::max({rc.GetLeft() - e.GetX(), e.GetX() - rc.GetRight(), 0});
+            if (nearest == nullptr || d < distance) {
+                nearest  = btn;
+                distance = d;
+            }
+        }
+        if (nearest != nullptr && nearest->IsEnabled()) {
+            wxCommandEvent click(wxEVT_BUTTON, nearest->GetId());
+            click.SetEventObject(nearest);
+            nearest->GetEventHandler()->ProcessEvent(click);
+        }
     });
     // The pill is painted from the tabs' positions, which move with the bar's size: paint it anew.
     Bind(wxEVT_SIZE, [this](wxSizeEvent& e) {
