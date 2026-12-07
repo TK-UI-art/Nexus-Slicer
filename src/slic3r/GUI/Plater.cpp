@@ -7860,6 +7860,8 @@ struct Plater::priv
     void                     layout_floating();
 #endif
     void update_floating_layout();
+    // The colours that are set once at creation, after the theme changed (Preferences, or the system on macOS).
+    void nexus_update_theme();
     std::vector<wxPanel*> panels;
 
     struct SidebarLayout
@@ -9362,6 +9364,20 @@ void Plater::priv::layout_floating()
             canvas->set_covered_insets(left, top, right);
 }
 #endif
+
+void Plater::priv::nexus_update_theme()
+{
+    const wxColour bg = StateColor::darkModeColorFor(wxColour(NEXUS_SIDEBAR_BG));
+    panel_3d->SetBackgroundColour(bg);
+    panel_3d->Refresh();
+#ifdef __WXOSX__
+    floating_centre->SetBackgroundColour(bg);
+    floating_centre->Refresh();
+#endif
+    sidebar->sys_color_changed();
+    if (MainFrame* mainframe = wxGetApp().mainframe)
+        mainframe->nexus_update_theme();
+}
 
 void Plater::priv::update_floating_layout()
 {
@@ -15203,6 +15219,7 @@ void Plater::priv::on_apple_change_color_mode(wxSysColourChangedEvent& evt) {
     }
 
     m_aui_mgr.apply_color_mode();
+    nexus_update_theme();
 }
 
 void Plater::priv::on_change_color_mode(SimpleEvent& evt) {
@@ -15214,6 +15231,7 @@ void Plater::priv::on_change_color_mode(SimpleEvent& evt) {
     if (m_send_to_sdcard_dlg) m_send_to_sdcard_dlg->on_change_color_mode();
 
     m_aui_mgr.apply_color_mode();
+    nexus_update_theme();
 }
 
 static void get_position(wxWindowBase* child, wxWindowBase* until_parent, int& x, int& y) {

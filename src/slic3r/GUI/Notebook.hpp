@@ -40,6 +40,8 @@ public:
     void SetSelection(int sel);
     void UpdateMode();
     void Rescale();
+    // Nexus: the pill's and the tabs' colours in the current theme (set once at creation otherwise).
+    void nexus_update_colours();
     bool InsertPage(size_t n, const wxString &text, bool bSelect = false, const std::string &bmp_name = "", const wxBitmap &bmp = wxNullBitmap);
     void RemovePage(size_t n);
     bool SetPageImage(size_t n, const std::string& bmp_name) const;
@@ -342,6 +344,8 @@ public:
         bar->Refresh();
     }
     void SetOverflowButton(wxWindow* button) { GetBtnsListCtrl()->SetOverflowButton(button); }
+    // Nexus: the tab bar's colours after the theme changed.
+    void nexus_update_colours();
 
 protected:
     // A docked tab bar (DockTabBar) leaves the whole client area to the pages.

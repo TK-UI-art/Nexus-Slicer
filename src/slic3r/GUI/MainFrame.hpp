@@ -578,6 +578,8 @@ public:
     bool get_enable_print_status();
     //BBS
     void update_side_button_style();
+    // Nexus: the colours set once at creation, after the theme changed.
+    void nexus_update_theme();
     void update_slice_print_status(SlicePrintEventType event, bool can_slice = true, bool can_print = true);
     // Nexus: the sidebar's Slice button runs the same action as the top-bar slice button.
     bool slice_button_enabled() const;

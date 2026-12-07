@@ -2739,6 +2739,15 @@ bool MainFrame::get_enable_print_status()
     return enable;
 }
 
+// Nexus: the theme switch recolours what is set at creation: the tab bar, and the slice buttons' bottom strip.
+void MainFrame::nexus_update_theme()
+{
+    if (m_tabpanel != nullptr)
+        m_tabpanel->nexus_update_colours();
+    update_side_button_style();
+    Refresh();
+}
+
 void MainFrame::update_side_button_style()
 {
     // BBS

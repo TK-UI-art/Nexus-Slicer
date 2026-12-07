@@ -1434,8 +1434,12 @@ void GLToolbar::render_horizontal(const GLCanvas3D& parent, GLToolbarItem::EType
         right = left + width * 0.5;
     const float bottom = top - height;
 
-    if (draw_icons)
-        render_background(left, top, right, bottom, corner_w, corner_h);
+    // Nexus: the divider between two toolbars of the row is a square piece of the row's fill; its corners would
+    // notch the join with the toolbars on either side.
+    if (draw_icons) {
+        const bool square = type == GLToolbarItem::SeparatorLine;
+        render_background(left, top, right, bottom, square ? 0.f : corner_w, square ? 0.f : corner_h);
+    }
 
     left += border_w;
     top  -= border_h;

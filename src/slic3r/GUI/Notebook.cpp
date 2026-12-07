@@ -132,11 +132,23 @@ ButtonsListCtrl::ButtonsListCtrl(wxWindow *parent, wxBoxSizer* side_tools) :
     });
     Bind(wxEVT_SYS_COLOUR_CHANGED, [this](wxSysColourChangedEvent& e) {
         e.Skip();
-        SetBackgroundColour(StateColor::darkModeColorFor(wxColour(NEXUS_SIDEBAR_BG)));
-        for (Button* btn : m_pageButtons)
-            btn->SetBackgroundColour(Slic3r::GUI::nexus_card_colour());
-        Refresh();
+        nexus_update_colours();
     });
+}
+
+void Notebook::nexus_update_colours()
+{
+    GetBtnsListCtrl()->nexus_update_colours();
+    SetBackgroundColour(StateColor::darkModeColorFor(wxColour(NEXUS_SIDEBAR_BG)));
+    Refresh();
+}
+
+void ButtonsListCtrl::nexus_update_colours()
+{
+    SetBackgroundColour(StateColor::darkModeColorFor(wxColour(NEXUS_SIDEBAR_BG)));
+    for (Button* btn : m_pageButtons)
+        btn->SetBackgroundColour(Slic3r::GUI::nexus_card_colour());
+    Refresh();
 }
 
 void ButtonsListCtrl::OnPaint(wxPaintEvent&)

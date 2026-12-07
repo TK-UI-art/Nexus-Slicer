@@ -11,6 +11,7 @@
 #include <wx/gdicmn.h>
 #include <wx/pen.h>
 #include <wx/brush.h>
+#include <wx/scrolwin.h>
 #include <wx/sizer.h>
 #include <wx/window.h>
 
@@ -57,7 +58,12 @@ inline wxRect nexus_group_frame_rect(const StaticLine* title)
     // The frame keeps the same distance to the left and right edge of the page (Web-Slicer fieldsets span
     // the card), unless its fields reach further.
     const int left  = rc.GetLeft() - pad;
-    const int right = std::max(rc.GetRight() + pad, parent->GetClientSize().x - 1 - left);
+    // The page's right edge, measured where the title is: the title's own parent may be narrower than the page.
+    const wxWindow* page = parent;
+    while (page->GetParent() != nullptr && dynamic_cast<const wxScrolledWindow*>(page) == nullptr)
+        page = page->GetParent();
+    wxPoint page_right = parent->ScreenToClient(page->ClientToScreen(wxPoint(page->GetClientSize().x - 1, 0)));
+    const int right = std::max(rc.GetRight() + pad, page_right.x);
     return wxRect(wxPoint(left, top), wxPoint(right, rc.GetBottom() + pad + parent->FromDIP(2)));
 }
 
