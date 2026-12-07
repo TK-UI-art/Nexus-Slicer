@@ -8267,7 +8267,7 @@ void GLCanvas3D::_switch_toolbars_icon_filename()
     {
         GLToolbarItem* item;
         item = m_main_toolbar.get_item("add");
-        item->set_icon_filename(m_is_dark ? "toolbar_open_dark.svg" : "toolbar_open.svg");
+        item->set_icon_filename("nexus_add.svg");
 
         item = m_main_toolbar.get_item("addplate");
         item->set_icon_filename("nexus_add_plate.svg");
@@ -8301,7 +8301,7 @@ void GLCanvas3D::_switch_toolbars_icon_filename()
     {
         GLToolbarItem* item;
         item = m_assemble_view_toolbar.get_item("assembly_view");
-        item->set_icon_filename(m_is_dark ? "toolbar_assemble_dark.svg" : "toolbar_assemble.svg");
+        item->set_icon_filename("nexus_assembly.svg");
     }
 }
 bool GLCanvas3D::_init_toolbars()
@@ -8385,7 +8385,7 @@ bool GLCanvas3D::_init_main_toolbar()
     };
 
     item.name = "add";
-    item.icon_filename = m_is_dark ? "toolbar_open_dark.svg" : "toolbar_open.svg";
+    item.icon_filename = "nexus_add.svg";
     item.sprite_id = 0;
     item.left.action_callback = [this]() { if (m_canvas != nullptr) wxPostEvent(m_canvas, SimpleEvent(EVT_GLTOOLBAR_ADD)); };
     item.enabling_callback = []()->bool {return wxGetApp().plater()->can_add_model(); };
@@ -8631,7 +8631,7 @@ bool GLCanvas3D::_init_assemble_view_toolbar()
 
     GLToolbarItem::Data item;
     item.name = "assembly_view";
-    item.icon_filename = m_is_dark ? "toolbar_assemble_dark.svg" : "toolbar_assemble.svg";
+    item.icon_filename = "nexus_assembly.svg";
     item.tooltip = _utf8(L("Assembly View"));
     item.sprite_id = 1;
     item.left.toggable = false;
