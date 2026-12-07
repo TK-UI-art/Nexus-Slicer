@@ -123,7 +123,9 @@ inline ScalableButton* nexus_step_indicator(wxWindow* title)
 {
     auto* check = new ScalableButton(title, wxID_ANY, "nexus_check", wxEmptyString, wxDefaultSize, wxDefaultPosition,
                                      wxBU_EXACTFIT | wxNO_BORDER, false, 20);
-    check->SetBackgroundColour(title->GetBackgroundColour());
+    // The title's card fill, not the sidebar's: the check's box would show as a grey square on the card otherwise.
+    check->SetBackgroundColour(nexus_card_colour());
+    check->Bind(wxEVT_ERASE_BACKGROUND, [](wxEraseEvent&) {}); // the card shows through its corners
     // TRN Tooltip of the check at the right of a sidebar card's title once its choice is made.
     check->SetToolTip(_L("Done"));
     check->Hide();

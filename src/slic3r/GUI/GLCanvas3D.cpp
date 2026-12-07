@@ -8270,16 +8270,16 @@ void GLCanvas3D::_switch_toolbars_icon_filename()
         item->set_icon_filename(m_is_dark ? "toolbar_open_dark.svg" : "toolbar_open.svg");
 
         item = m_main_toolbar.get_item("addplate");
-        item->set_icon_filename(m_is_dark ? "toolbar_add_plate_dark.svg" : "toolbar_add_plate.svg");
+        item->set_icon_filename("nexus_add_plate.svg");
 
         item = m_main_toolbar.get_item("orient");
-        item->set_icon_filename(m_is_dark ? "toolbar_orient_dark.svg" : "toolbar_orient.svg");
+        item->set_icon_filename("nexus_orient.svg");
 
         item = m_main_toolbar.get_item("addplate");
-        item->set_icon_filename(m_is_dark ? "toolbar_add_plate_dark.svg" : "toolbar_add_plate.svg");
+        item->set_icon_filename("nexus_add_plate.svg");
 
         item = m_main_toolbar.get_item("arrange");
-        item->set_icon_filename(m_is_dark ? "toolbar_arrange_dark.svg" : "toolbar_arrange.svg");
+        item->set_icon_filename("nexus_arrange.svg");
 
         item = m_main_toolbar.get_item("more");
         item->set_icon_filename(m_is_dark ? "instance_add_dark.svg" : "instance_add.svg");
@@ -8394,7 +8394,7 @@ bool GLCanvas3D::_init_main_toolbar()
         return false;
 
     item.name = "addplate";
-    item.icon_filename = m_is_dark ? "toolbar_add_plate_dark.svg" : "toolbar_add_plate.svg";
+    item.icon_filename = "nexus_add_plate.svg";
     item.tooltip = _utf8(L("Add plate"));
     item.sprite_id++;
     item.left.action_callback = [this]() { if (m_canvas != nullptr) wxPostEvent(m_canvas, SimpleEvent(EVT_GLTOOLBAR_ADD_PLATE)); };
@@ -8405,7 +8405,7 @@ bool GLCanvas3D::_init_main_toolbar()
         return false;
 
     item.name = "orient";
-    item.icon_filename = m_is_dark ? "toolbar_orient_dark.svg" : "toolbar_orient.svg";
+    item.icon_filename = "nexus_orient.svg";
     item.sprite_id++;
     item.left.render_callback = nullptr;
     item.enabling_callback = []()->bool { return wxGetApp().plater()->can_arrange(); };
@@ -8428,7 +8428,7 @@ bool GLCanvas3D::_init_main_toolbar()
         return false;
 
     item.name = "arrange";
-    item.icon_filename = m_is_dark ? "toolbar_arrange_dark.svg" : "toolbar_arrange.svg";
+    item.icon_filename = "nexus_arrange.svg";
     item.sprite_id++;
     item.left.action_callback = []() {};
     item.enabling_callback = []()->bool { return wxGetApp().plater()->can_arrange(); };
