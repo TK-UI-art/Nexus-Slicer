@@ -134,7 +134,7 @@ static const double LOGICAL_PART_PLATE_GAP = 1. / 5.;
 static const int PARTPLATE_ICON_SIZE = 16;
 static const int PARTPLATE_EDIT_PLATE_NAME_ICON_SIZE = 9; // ORCA this also scales height of plate name
 static const int PARTPLATE_ICON_GAP_TOP = 3;
-static const int PARTPLATE_ICON_GAP_LEFT = 3;
+static const int PARTPLATE_ICON_GAP_LEFT = 5; // Nexus: as far from the plate as the buttons are from each other (PARTPLATE_ICON_GAP_Y)
 static const int PARTPLATE_ICON_GAP_Y = 5;
 static const int PARTPLATE_TEXT_OFFSET_X1 = 3;
 static const int PARTPLATE_TEXT_OFFSET_X2 = 1;
@@ -1790,20 +1790,22 @@ void PartPlate::calc_vertex_for_icons_background(int icon_count, GLModel &buffer
 
 void PartPlate::render_background(bool force_default_color)
 {
+	// Nexus: the light plate is white whether it is selected or not, so moving a plate keeps its colour.
+	const bool is_dark = m_partplate_list->m_is_dark;
 	//return directly for current plate
-	if (m_selected && !force_default_color) return;
+	if (m_selected && !force_default_color && is_dark) return;
 
 	// draw background
 	glsafe(::glDepthMask(GL_FALSE));
 
 	ColorRGBA color;
 	if (!force_default_color) {
-		if (m_selected) {
-            color = PartPlate::SELECT_COLOR;
-		}
-		else {
-            color = m_partplate_list->m_is_dark ? PartPlate::UNSELECT_DARK_COLOR : PartPlate::UNSELECT_COLOR;
-		}
+		if (!is_dark)
+			color = ColorRGBA::WHITE();
+		else if (m_selected)
+			color = PartPlate::SELECT_COLOR;
+		else
+			color = PartPlate::UNSELECT_DARK_COLOR;
 	}
 	else {
         color = PartPlate::DEFAULT_COLOR;
