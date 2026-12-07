@@ -94,7 +94,13 @@ inline void nexus_paint_cards(wxWindow* parent, wxPaintDC& dc, const std::vector
         const int radius = radius_dip < 0 ? std::min(rc.width, rc.height) / 2 : parent->FromDIP(radius_dip);
 
         nexus_paint_shadow(parent, gdc, rc, radius);
-        gdc.SetPen(wxPen(StateColor::darkModeColorFor(wxColour(NEXUS_CARD_LINE)), 1));
+        // The Web-Slicer's outline is a box-shadow of 1 px outside the card's edge: a ring of the line colour
+        // around the card fill, not a stroke centred on the edge.
+        gdc.SetPen(*wxTRANSPARENT_PEN);
+        gdc.SetBrush(wxBrush(StateColor::darkModeColorFor(wxColour(NEXUS_CARD_LINE))));
+        wxRect outline = rc;
+        outline.Inflate(parent->FromDIP(1));
+        gdc.DrawRoundedRectangle(outline, radius + parent->FromDIP(1));
         gdc.SetBrush(wxBrush(nexus_card_colour()));
         gdc.DrawRoundedRectangle(rc, radius);
 

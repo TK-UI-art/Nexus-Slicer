@@ -74,7 +74,7 @@
 #define NEXUS_CARD              "#F4F4F4"
 #define NEXUS_CARD_RGB          0xF4F4F4
 #define NEXUS_CARD_DARK         "#2A2B2F"
-#define NEXUS_CARD_LINE         "#B0B0B0"
+#define NEXUS_CARD_LINE         "#A8A8A8"
 #define NEXUS_CARD_LINE_DARK    "#55575C"
 #define NEXUS_CARD_RADIUS       26 // DIP, as the Web-Slicer's cards
 #define NEXUS_CARD_PAD          8  // DIP, inset of the card content from the card edge: at most a third of the
