@@ -50,8 +50,11 @@ public:
         Bind(wxEVT_ENTER_WINDOW, [this](wxMouseEvent&) { m_hover = true; Refresh(); });
         Bind(wxEVT_LEAVE_WINDOW, [this](wxMouseEvent&) { m_hover = false; Refresh(); });
         Bind(wxEVT_LEFT_UP, [this](wxMouseEvent&) {
+            // After the click's own handling: the action may fold the card or rebuild its tiles, hiding or destroying
+            // this tile while GTK still delivers the click to it (a crash in libgtk). A tile destroyed meanwhile drops
+            // the call with its pending events.
             if (m_on_click && IsEnabled())
-                m_on_click(this);
+                CallAfter([this] { m_on_click(this); });
         });
         SetCursor(wxCursor(wxCURSOR_HAND));
     }
