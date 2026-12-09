@@ -5,6 +5,7 @@
 #include "I18N.hpp"
 #include "MainFrame.hpp"
 #include "NexusCard.hpp"
+#include "NexusModelSites.hpp"
 #include "NexusTheme.hpp"
 #include "NexusTile.hpp"
 #include "Plater.hpp"
@@ -100,6 +101,16 @@ void NexusModelCard::build_content(wxWindow* parent)
     add_tile(parent, projects, _L("Open"), "nexus_tile_open", 34, [](NexusTile*) { plater()->add_file(); })
         ->SetToolTip(_L("Open a project or import models"));
     content->Add(projects, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, gap);
+
+    // The model sites, in the slicer's browser window: a model downloaded there lands on the plate.
+    auto* sites = new wxGridSizer(3, gap, gap);
+    add_tile(parent, sites, wxString::FromUTF8("MakerWorld"), "nexus_tile_web", 34,
+             [](NexusTile*) { NexusModelSites::open(NexusModelSites::Site::MakerWorld); });
+    add_tile(parent, sites, wxString::FromUTF8("Printables"), "nexus_tile_web", 34,
+             [](NexusTile*) { NexusModelSites::open(NexusModelSites::Site::Printables); });
+    add_tile(parent, sites, wxString::FromUTF8("Thingiverse"), "nexus_tile_web", 34,
+             [](NexusTile*) { NexusModelSites::open(NexusModelSites::Site::Thingiverse); });
+    content->Add(sites, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, gap);
 
     // A gallery of the recent projects, pictured by their thumbnails and newest first (update_recent()), then the
     // handy test models (Add Handy models in the plate's context menu). It shows two rows and scrolls; Show more
