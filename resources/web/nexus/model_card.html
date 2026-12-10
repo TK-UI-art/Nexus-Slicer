@@ -1,0 +1,158 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Nexus: the content of the Model card in the Prepare sidebar, drawn as a web page (Web-Slicer 2.0 tiles).
+  The card's frame and title bar stay native (NexusModelCard.cpp). The slicer fills the page with
+  nexusCard.render(state) and receives the clicks, the page height and the wheel as JSON messages:
+    {command:"nexus_card_click", id}      a tile was clicked
+    {command:"nexus_card_height", height} the page height in CSS px, so the native card can fit it
+    {command:"nexus_card_wheel", dy}      a wheel turn, so the sidebar scrolls under the card too
+  All strings come translated from the slicer.
+-->
+<style>
+:root{--card:#f4f4f4;--tile:#e0e0e0;--ink:#262626;--mute:#8a8a8a;--line:#a8a8a8;--acc:#69e84a;--acc-text:#278a1a;
+      --e-out:cubic-bezier(.2,.8,.2,1)}
+:root[data-theme="dark"]{--card:#2a2b2f;--tile:#18191b;--ink:#e8e8e8;--mute:#8e9094;--line:#55575c;--acc-text:#7aeb5e}
+html,body{margin:0;padding:0;overflow:hidden;background:var(--card);color:var(--ink);
+          font:12px/1.3 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Ubuntu,sans-serif;
+          -webkit-user-select:none;user-select:none;-webkit-font-smoothing:antialiased}
+#root{padding:6px 6px 0}
+.grid{display:grid;gap:6px;margin-bottom:6px}
+.tile{all:unset;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+      min-width:0;padding:8px 4px 7px;border-radius:16px;background:var(--tile);color:var(--ink);cursor:pointer;
+      transition:box-shadow .15s ease,transform .1s ease}
+.tile:hover{box-shadow:0 0 0 1.5px var(--line)}
+.tile:active{transform:scale(.97)}
+.tile:focus-visible{box-shadow:0 0 0 2px var(--acc)}
+.tile .ic{width:34px;height:34px;color:var(--mute);display:flex;align-items:center;justify-content:center}
+.tile .ic svg{width:100%;height:100%}
+.tile .ic svg [stroke]:not([stroke="none"]){stroke:currentColor}
+.tile .ic svg [fill]:not([fill="none"]){fill:currentColor}
+.tile img{width:56px;height:56px;object-fit:contain;border-radius:8px;display:block}
+.tile .lb{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+#gallery{overflow:hidden;transition:height .2s var(--e-out)}
+#gallery .grid{margin-bottom:0}
+#more{all:unset;display:block;margin:0 auto;padding:6px 8px;font-size:11px;color:var(--acc-text);cursor:pointer}
+#more:hover{text-decoration:underline}
+#foot{height:6px}
+@media (prefers-reduced-motion:reduce){#gallery,.tile{transition:none}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+(function () {
+  "use strict";
+  var GALLERY_ROWS = 2; // gallery rows shown while closed, as the native card
+  var state = null, galleryOpen = false, lastHeight = -1;
+
+  function post(msg) {
+    try { window.wx.postMessage(JSON.stringify(msg)); } catch (e) { /* outside the slicer */ }
+  }
+
+  function tile(t) {
+    var b = document.createElement("button");
+    b.className = "tile";
+    b.title = t.tip || t.label;
+    if (t.img) {
+      var img = document.createElement("img");
+      img.src = t.img;
+      img.alt = "";
+      img.draggable = false;
+      b.appendChild(img);
+    } else {
+      var ic = document.createElement("span");
+      ic.className = "ic";
+      ic.innerHTML = t.svg || ""; // the slicer's own icon files
+      b.appendChild(ic);
+    }
+    var lb = document.createElement("span");
+    lb.className = "lb";
+    lb.textContent = t.label;
+    b.appendChild(lb);
+    b.addEventListener("click", function () { post({ command: "nexus_card_click", id: t.id }); });
+    return b;
+  }
+
+  function grid(cols, tiles) {
+    var g = document.createElement("div");
+    g.className = "grid";
+    g.style.gridTemplateColumns = "repeat(" + cols + ", minmax(0, 1fr))";
+    tiles.forEach(function (t) { g.appendChild(tile(t)); });
+    return g;
+  }
+
+  function galleryHeight(g) {
+    var tiles = g.firstChild ? g.firstChild.children : [];
+    var rows = Math.ceil(tiles.length / 3);
+    if (galleryOpen || rows <= GALLERY_ROWS)
+      return g.firstChild ? g.firstChild.scrollHeight : 0;
+    var last = tiles[GALLERY_ROWS * 3 - 1];
+    return last.offsetTop + last.offsetHeight - g.firstChild.offsetTop;
+  }
+
+  function layoutGallery() {
+    var g = document.getElementById("gallery"), more = document.getElementById("more");
+    if (!g) return;
+    var rows = Math.ceil((g.firstChild ? g.firstChild.children.length : 0) / 3);
+    more.style.display = rows > GALLERY_ROWS ? "" : "none";
+    more.textContent = galleryOpen ? state.less : state.more;
+    g.style.height = galleryHeight(g) + "px";
+  }
+
+  function render(s) {
+    state = s;
+    document.documentElement.setAttribute("data-theme", s.dark ? "dark" : "light");
+    if (s.card) document.documentElement.style.setProperty("--card", s.card);
+    var root = document.getElementById("root");
+    root.textContent = "";
+    s.sections.forEach(function (sec) { root.appendChild(grid(sec.cols, sec.tiles)); });
+
+    var g = document.createElement("div");
+    g.id = "gallery";
+    g.appendChild(grid(3, s.gallery));
+    root.appendChild(g);
+    var more = document.createElement("button");
+    more.id = "more";
+    more.addEventListener("click", function () { galleryOpen = !galleryOpen; layoutGallery(); });
+    root.appendChild(more);
+    var foot = document.createElement("div");
+    foot.id = "foot";
+    root.appendChild(foot);
+    // Pictures change the tile heights when they arrive.
+    Array.prototype.forEach.call(g.querySelectorAll("img"), function (img) { img.addEventListener("load", layoutGallery); });
+    layoutGallery();
+    reportHeight();
+  }
+
+  function reportHeight() {
+    if (!state) return; // nothing drawn yet: the card keeps its first height
+    var h = Math.ceil(document.getElementById("root").getBoundingClientRect().height);
+    if (h !== lastHeight) {
+      lastHeight = h;
+      post({ command: "nexus_card_height", height: h });
+    }
+  }
+
+  if (window.ResizeObserver)
+    new ResizeObserver(reportHeight).observe(document.getElementById("root"));
+  document.getElementById("root").addEventListener("transitionend", reportHeight);
+  window.addEventListener("resize", function () { layoutGallery(); reportHeight(); });
+
+  // The page never scrolls; a wheel turn over the card scrolls the sidebar.
+  window.addEventListener("wheel", function (e) {
+    var dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+    post({ command: "nexus_card_wheel", dy: dy });
+    e.preventDefault();
+  }, { passive: false });
+  document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+  window.nexusCard = { render: render };
+  post({ command: "nexus_card_ready" });
+})();
+</script>
+</body>
+</html>

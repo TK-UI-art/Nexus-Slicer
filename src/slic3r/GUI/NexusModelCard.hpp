@@ -11,6 +11,8 @@
 
 class wxPanel;
 class wxGridSizer;
+class wxWebView;
+class wxWebViewEvent;
 class ScalableButton;
 class StaticBox;
 class Label;
@@ -24,6 +26,10 @@ class NexusTile;
 // handy test models as pictured tiles. The Home page itself stays as a page without a tab, opened by the account
 // button in the top right corner of the workspace (it has the Orca Cloud account, lists all recent projects and
 // can remove them).
+//
+// The content is a web page (resources/web/nexus/model_card.html) where the system has a web view: the first card
+// of the hybrid UI, native frame and title with Web-Slicer content. Without a web view it falls back to the native
+// tiles below.
 class NexusModelCard
 {
 public:
@@ -45,6 +51,10 @@ public:
 
 private:
     void build_content(wxWindow* parent);
+    bool build_web_content(wxWindow* parent);
+    void push_web_state();
+    void on_web_message(wxWebViewEvent& evt);
+    void on_web_click(const std::string& id);
     void toggle();
     void update_recent();
     void update_gallery_height();
@@ -67,6 +77,8 @@ private:
     std::vector<NexusTile*> m_recent_tiles;
     std::vector<wxString>   m_recent_files;
     bool                    m_recent_thumbs{false};
+    wxWebView*              m_web{nullptr};          // the web content, when the system has a web view
+    bool                    m_web_loaded{false};
 };
 
 }} // namespace Slic3r::GUI

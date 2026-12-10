@@ -1,5 +1,6 @@
 #include "NexusModelCard.hpp"
 
+#include "GUI.hpp"
 #include "GUI_App.hpp"
 #include "GUI_Factories.hpp"
 #include "I18N.hpp"
@@ -12,11 +13,18 @@
 #include "Widgets/Label.hpp"
 #include "Widgets/StateColor.hpp"
 #include "Widgets/StaticBox.hpp"
+#include "Widgets/WebView.hpp"
 #include "format.hpp"
 #include "libslic3r/AppConfig.hpp"
 #include "libslic3r/Model.hpp"
+#include "libslic3r/Utils.hpp"
 #include "wxExtensions.hpp"
 
+#include <boost/filesystem/path.hpp>
+#include <boost/nowide/fstream.hpp>
+#include <nlohmann/json.hpp>
+
+#include <wx/base64.h>
 #include <wx/control.h>
 #include <wx/cursor.h>
 #include <wx/dcbuffer.h>
@@ -26,9 +34,13 @@
 #include <wx/panel.h>
 #include <wx/scrolwin.h>
 #include <wx/utils.h>
+#include <wx/webview.h>
 
 #include <algorithm>
+#include <cmath>
+#include <cstdlib>
 #include <functional>
+#include <iterator>
 #include <string>
 
 namespace Slic3r { namespace GUI {
@@ -72,7 +84,8 @@ NexusModelCard::NexusModelCard(wxWindow* parent, wxBoxSizer* sizer, int card_mar
 
     m_content = new wxPanel(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL);
     m_content->SetBackgroundColour(nexus_card_colour());
-    build_content(m_content);
+    if (!build_web_content(m_content))
+        build_content(m_content);
     if (wxGetApp().app_config->get_bool("nexus_model_card_folded"))
         m_content->Hide();
 
@@ -177,6 +190,10 @@ void NexusModelCard::update_recent()
         return;
     m_recent_files  = files;
     m_recent_thumbs = history.GetCount() > 0 && !history.GetThumbnail(0).empty(); // thumbnails load after startup
+    if (m_web != nullptr) {
+        push_web_state();
+        return;
+    }
 
     for (NexusTile* tile : m_recent_tiles) {
         m_tiles.erase(std::remove(m_tiles.begin(), m_tiles.end(), tile), m_tiles.end());
@@ -259,8 +276,178 @@ void NexusModelCard::msw_rescale()
 void NexusModelCard::sys_color_changed()
 {
     m_content->SetBackgroundColour(nexus_card_colour());
+    push_web_state();
     msw_rescale();
     m_content->Refresh();
+}
+
+// --- The web content ------------------------------------------------------------------------------------------
+
+// The model card's content is a web page where the system has a web view. "nexus_web_cards" = 0 in the app config
+// keeps the native tiles.
+static bool web_cards_available()
+{
+    if (wxGetApp().app_config->get("nexus_web_cards") == "0")
+        return false;
+#if wxUSE_WEBVIEW_EDGE
+    return WebView::CheckWebViewRuntime();
+#else
+    return wxWebView::IsBackendAvailable(wxWebViewBackendDefault);
+#endif
+}
+
+// The markup of an icon of resources/images, put into the page as is so the page colours its strokes.
+static std::string icon_svg(const std::string& name)
+{
+    boost::nowide::ifstream in((boost::filesystem::path(resources_dir()) / "images" / (name + ".svg")).string(), std::ios::binary);
+    return in ? std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()) : std::string();
+}
+
+static std::string utf8(const wxString& s) { return std::string(s.ToUTF8().data()); }
+
+bool NexusModelCard::build_web_content(wxWindow* parent)
+{
+    if (!web_cards_available())
+        return false;
+    m_web = WebView::CreateWebView(parent, wxEmptyString);
+    if (m_web == nullptr)
+        return false;
+    m_web->EnableContextMenu(false);
+    // About the closed card's height, until the page reports its own.
+    m_web->SetMinSize(wxSize(-1, parent->FromDIP(354)));
+    m_web->Bind(wxEVT_WEBVIEW_LOADED, [this](wxWebViewEvent&) {
+        m_web_loaded = true;
+        push_web_state();
+    });
+    m_web->Bind(wxEVT_WEBVIEW_SCRIPT_MESSAGE_RECEIVED, &NexusModelCard::on_web_message, this);
+    // The page is local and opens nothing itself; links go to the system browser.
+    m_web->Bind(wxEVT_WEBVIEW_NAVIGATING, [](wxWebViewEvent& evt) {
+        const wxString url = evt.GetURL();
+        if (url.StartsWith("http://") || url.StartsWith("https://")) {
+            evt.Veto();
+            wxLaunchDefaultBrowser(url);
+        }
+    });
+    m_web->Bind(wxEVT_WEBVIEW_NEWWINDOW, [](wxWebViewEvent& evt) { wxLaunchDefaultBrowser(evt.GetURL()); });
+
+    auto* content = new wxBoxSizer(wxVERTICAL);
+    content->Add(m_web, 0, wxEXPAND);
+    parent->SetSizer(content);
+    WebView::LoadUrl(m_web, file_url_from_path(boost::filesystem::path(resources_dir()) / "web" / "nexus" / "model_card.html"));
+
+    parent->Bind(wxEVT_IDLE, [this](wxIdleEvent& e) {
+        e.Skip();
+        update_recent();
+        update_step();
+    });
+    return true;
+}
+
+// Sends the tiles, their strings and the theme to the page, which draws them anew.
+void NexusModelCard::push_web_state()
+{
+    if (m_web == nullptr || !m_web_loaded)
+        return;
+    using json = nlohmann::json;
+    const auto icon_tile = [](const std::string& id, const wxString& label, const std::string& icon, const wxString& tip = {}) {
+        return json{{"id", id}, {"label", utf8(label)}, {"svg", icon_svg(icon)}, {"tip", utf8(tip.empty() ? label : tip)}};
+    };
+
+    json projects = json::array({icon_tile("new", _L("New Project"), "nexus_tile_new"),
+                                 icon_tile("open", _L("Open"), "nexus_tile_open", _L("Open a project or import models"))});
+    json sites    = json::array({icon_tile("site:0", wxString::FromUTF8("MakerWorld"), "nexus_tile_web"),
+                                 icon_tile("site:1", wxString::FromUTF8("Printables"), "nexus_tile_web"),
+                                 icon_tile("site:2", wxString::FromUTF8("Thingiverse"), "nexus_tile_web")});
+
+    // The recent projects with their thumbnails, newest first, then the handy test models.
+    json       gallery = json::array();
+    MainFrame* frame   = wxGetApp().mainframe;
+    for (size_t i = 0; i < m_recent_files.size(); ++i) {
+        const wxString& path = m_recent_files[i];
+        json tile = icon_tile("recent:" + std::to_string(i), wxFileName(path).GetName(), "nexus_tile_open", path);
+        const std::string png = frame != nullptr && i < frame->recent_projects().GetCount() ? frame->recent_projects().GetThumbnail(i) :
+                                                                                              std::string();
+        if (!png.empty())
+            tile["img"] = "data:image/png;base64," + utf8(wxBase64Encode(png.data(), png.size()));
+        gallery.push_back(std::move(tile));
+    }
+    const auto& handy = MenuFactory::handy_models();
+    for (size_t i = 0; i < handy.size(); ++i) {
+        const auto picture = boost::filesystem::path(resources_dir()) / "images" / (std::string("nexus_handy_") + handy[i].key + ".png");
+        gallery.push_back(json{{"id", "handy:" + std::to_string(i)},
+                               {"label", utf8(_(handy[i].label))},
+                               {"img", utf8(file_url_from_path(picture))}});
+    }
+
+    const json state = {
+        {"dark", wxGetApp().dark_mode()},
+        {"card", utf8(nexus_card_colour().GetAsString(wxC2S_HTML_SYNTAX))},
+        {"more", utf8(_L("Show more"))},
+        {"less", utf8(_L("Show less"))},
+        {"sections", json::array({json{{"cols", 2}, {"tiles", projects}}, json{{"cols", 3}, {"tiles", sites}}})},
+        {"gallery", gallery},
+    };
+    // ASCII only, so no character of a name can end the script.
+    WebView::RunScript(m_web, wxString::FromUTF8("window.nexusCard && window.nexusCard.render(" + state.dump(-1, ' ', true) + ");"));
+}
+
+void NexusModelCard::on_web_message(wxWebViewEvent& evt)
+{
+    const nlohmann::json msg = nlohmann::json::parse(utf8(evt.GetString()), nullptr, false);
+    if (!msg.is_object() || !msg.contains("command") || !msg["command"].is_string())
+        return;
+    const std::string command = msg["command"].get<std::string>();
+    if (command == "nexus_card_ready") {
+        m_web_loaded = true;
+        push_web_state();
+    } else if (command == "nexus_card_click" && msg.contains("id") && msg["id"].is_string()) {
+        // After the click, not inside the web view's message, as the native tiles (a dialog may open).
+        const std::string id = msg["id"].get<std::string>();
+        m_web->CallAfter([this, id] { on_web_click(id); });
+    } else if (command == "nexus_card_height" && msg.contains("height") && msg["height"].is_number()) {
+        const int h = m_web->FromDIP(std::max(0, msg["height"].get<int>()));
+        if (h != m_web->GetMinSize().y) {
+            m_web->SetMinSize(wxSize(-1, h));
+            m_content->Layout();
+            m_sizer->Layout();
+            m_parent->Layout();
+            if (auto* scrolled = dynamic_cast<wxScrolledWindow*>(m_parent))
+                scrolled->FitInside();
+            m_parent->Refresh();
+        }
+    } else if (command == "nexus_card_wheel" && msg.contains("dy") && msg["dy"].is_number()) {
+        // The web view takes the wheel; the sidebar scrolls as it would under a native card.
+        for (wxWindow* w = m_parent; w != nullptr; w = w->GetParent())
+            if (auto* scrolled = dynamic_cast<wxScrolledWindow*>(w)) {
+                int x = 0, y = 0, ppu_x = 0, ppu_y = 0;
+                scrolled->GetViewStart(&x, &y);
+                scrolled->GetScrollPixelsPerUnit(&ppu_x, &ppu_y);
+                if (ppu_y > 0)
+                    scrolled->Scroll(-1, y + int(std::lround(msg["dy"].get<double>() * m_web->FromDIP(100) / 100.0 / ppu_y)));
+                break;
+            }
+    }
+}
+
+void NexusModelCard::on_web_click(const std::string& id)
+{
+    const auto index = [&id](const char* prefix) -> long {
+        const size_t n = std::char_traits<char>::length(prefix);
+        return id.compare(0, n, prefix) == 0 ? std::strtol(id.c_str() + n, nullptr, 10) : -1;
+    };
+    if (id == "new")
+        plater()->new_project();
+    else if (id == "open")
+        plater()->add_file();
+    else if (long site = index("site:"); site >= 0 && site <= 2)
+        NexusModelSites::open(site == 0 ? NexusModelSites::Site::MakerWorld :
+                              site == 1 ? NexusModelSites::Site::Printables :
+                                          NexusModelSites::Site::Thingiverse);
+    else if (long recent = index("recent:"); recent >= 0 && size_t(recent) < m_recent_files.size()) {
+        if (MainFrame* frame = wxGetApp().mainframe)
+            frame->open_recent_project(size_t(recent), m_recent_files[size_t(recent)]);
+    } else if (long handy = index("handy:"); handy >= 0 && size_t(handy) < MenuFactory::handy_models().size())
+        MenuFactory::load_handy_model(size_t(handy));
 }
 
 }} // namespace Slic3r::GUI
