@@ -259,6 +259,8 @@ void NexusModelCard::toggle()
     NexusFoldAnimation::run(m_content, show, [this] {
         m_sizer->Layout();
         m_parent->Refresh();
+        if (m_web != nullptr)
+            m_web->Refresh();
     });
 }
 
@@ -320,6 +322,12 @@ bool NexusModelCard::build_web_content(wxWindow* parent)
         push_web_state();
     });
     m_web->Bind(wxEVT_WEBVIEW_SCRIPT_MESSAGE_RECEIVED, &NexusModelCard::on_web_message, this);
+    // WebKitGTK leaves the part of a resized view it showed before unpainted (the card unfolding, the gallery
+    // growing); the view draws itself anew after each resize.
+    m_web->Bind(wxEVT_SIZE, [this](wxSizeEvent& e) {
+        e.Skip();
+        m_web->CallAfter([this] { m_web->Refresh(); });
+    });
     // The page is local and opens nothing itself; links go to the system browser.
     m_web->Bind(wxEVT_WEBVIEW_NAVIGATING, [](wxWebViewEvent& evt) {
         const wxString url = evt.GetURL();
