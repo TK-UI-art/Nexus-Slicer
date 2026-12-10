@@ -117,7 +117,7 @@ html,body{margin:0;padding:0;overflow:hidden;background:var(--card);color:var(--
     root.appendChild(g);
     var more = document.createElement("button");
     more.id = "more";
-    more.addEventListener("click", function () { galleryOpen = !galleryOpen; layoutGallery(); });
+    more.addEventListener("click", function () { galleryOpen = !galleryOpen; more.blur(); layoutGallery(); });
     root.appendChild(more);
     var foot = document.createElement("div");
     foot.id = "foot";
@@ -148,6 +148,9 @@ html,body{margin:0;padding:0;overflow:hidden;background:var(--card);color:var(--
     post({ command: "nexus_card_wheel", dy: dy });
     e.preventDefault();
   }, { passive: false });
+  // The view is as tall as the page, but a focused button or a growing gallery can still scroll it by a few
+  // pixels, which would cut the top row; the page stays at its top.
+  window.addEventListener("scroll", function () { if (window.scrollX || window.scrollY) window.scrollTo(0, 0); });
   document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
 
   window.nexusCard = { render: render };
