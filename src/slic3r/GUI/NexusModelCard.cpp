@@ -428,24 +428,31 @@ void NexusModelCard::on_web_message(wxWebViewEvent& evt)
             m_parent->Refresh();
         }
     } else if (command == "nexus_card_wheel" && msg.contains("dy") && msg["dy"].is_number()) {
-        // The web view takes the wheel; the sidebar scrolls as it would under a native card.
-        for (wxWindow* w = m_parent; w != nullptr; w = w->GetParent())
-            if (auto* scrolled = dynamic_cast<wxScrolledWindow*>(w)) {
-                int x = 0, y = 0, ppu_x = 0, ppu_y = 0;
-                scrolled->GetViewStart(&x, &y);
-                scrolled->GetScrollPixelsPerUnit(&ppu_x, &ppu_y);
-                if (ppu_y > 0)
-                    scrolled->Scroll(-1, y + int(std::lround(msg["dy"].get<double>() * m_web->FromDIP(100) / 100.0 / ppu_y)));
-                break;
-            }
+        scroll_sidebar(msg["dy"].get<double>());
     }
 }
 
-#ifdef __WXGTK__
-// A wheel turn over the web view, as a wheel event of the sidebar: it scrolls as under a native card.
-gboolean NexusModelCard::on_gtk_scroll(GtkWidget*, GdkEventScroll* event, gpointer card_ptr)
+// Scrolls the sidebar by `dy` DIP, down when positive: the web view takes the wheel, and the sidebar scrolls as
+// it would under a native card.
+void NexusModelCard::scroll_sidebar(double dy)
 {
-    auto*  card  = static_cast<NexusModelCard*>(card_ptr);
+    for (wxWindow* w = m_parent; w != nullptr; w = w->GetParent())
+        if (auto* scrolled = dynamic_cast<wxScrolledWindow*>(w)) {
+            int x = 0, y = 0, ppu_x = 0, ppu_y = 0;
+            scrolled->GetViewStart(&x, &y);
+            scrolled->GetScrollPixelsPerUnit(&ppu_x, &ppu_y);
+            if (ppu_y > 0)
+                scrolled->Scroll(-1, y + int(std::lround(dy * m_parent->FromDIP(100) / 100.0 / ppu_y)));
+            return;
+        }
+}
+
+#ifdef __WXGTK__
+// A wheel turn over the web view scrolls the sidebar; a wx wheel event would not, as wxGTK leaves the wheel of a
+// scrolled window to GTK.
+gboolean NexusModelCard::on_gtk_scroll(GtkWidget*, GdkEventScroll* event, gpointer card)
+{
+    static constexpr double NOTCH = 50.; // DIP per wheel notch, about a browser's
     double steps = 0.; // notches down
     if (event->direction == GDK_SCROLL_DOWN)
         steps = 1.;
@@ -455,14 +462,7 @@ gboolean NexusModelCard::on_gtk_scroll(GtkWidget*, GdkEventScroll* event, gpoint
         steps = event->delta_y;
     else
         return FALSE; // a sideways turn: the page's
-    wxMouseEvent wheel(wxEVT_MOUSEWHEEL);
-    wheel.SetEventObject(card->m_parent);
-    wheel.m_wheelAxis       = wxMOUSE_WHEEL_VERTICAL;
-    wheel.m_wheelDelta      = 120;
-    wheel.m_wheelRotation   = int(std::lround(-steps * 120.));
-    wheel.m_linesPerAction  = 3;
-    if (wheel.m_wheelRotation != 0)
-        card->m_parent->GetEventHandler()->ProcessEvent(wheel);
+    static_cast<NexusModelCard*>(card)->scroll_sidebar(steps * NOTCH);
     return TRUE;
 }
 #endif

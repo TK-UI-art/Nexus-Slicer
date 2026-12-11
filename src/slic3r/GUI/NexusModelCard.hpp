@@ -59,6 +59,7 @@ private:
     void push_web_state();
     void on_web_message(wxWebViewEvent& evt);
     void on_web_click(const std::string& id);
+    void scroll_sidebar(double dy);
 #ifdef __WXGTK__
     static gboolean on_gtk_scroll(GtkWidget* widget, GdkEventScroll* event, gpointer card);
 #endif
