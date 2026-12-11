@@ -322,6 +322,10 @@ bool NexusModelCard::build_web_content(wxWindow* parent)
         push_web_state();
     });
     m_web->Bind(wxEVT_WEBVIEW_SCRIPT_MESSAGE_RECEIVED, &NexusModelCard::on_web_message, this);
+    // The page never scrolls: the wheel scrolls the sidebar, as over the Process card's page. Where the toolkit
+    // gives the web view's wheel to wx (Linux), it goes to the sidebar here and never reaches the page; elsewhere
+    // the page sends it (nexus_card_wheel).
+    m_web->Bind(wxEVT_MOUSEWHEEL, [this](wxMouseEvent& e) { m_parent->GetEventHandler()->ProcessEvent(e); });
 
     // The page is local and opens nothing itself; links go to the system browser.
     m_web->Bind(wxEVT_WEBVIEW_NAVIGATING, [](wxWebViewEvent& evt) {
