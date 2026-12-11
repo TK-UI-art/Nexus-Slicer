@@ -44,6 +44,10 @@ public:
     // False on every other platform. Safe to call before GTK initialises.
     static bool SupportsForceSharedMemory();
 
+    // On Linux, draws the view without WebKitGTK's GPU compositing, for small pages embedded in a panel that
+    // resizes: there the compositor can leave the part of the view that grew unpainted. No-op elsewhere.
+    static void DisableHardwareAcceleration(wxWebView * webView);
+
     static void RecreateAll();
 };
 

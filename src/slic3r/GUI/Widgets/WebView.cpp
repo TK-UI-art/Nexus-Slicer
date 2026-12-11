@@ -78,6 +78,11 @@ WEBKIT_API guint
 webkit_get_major_version                     (void);
 WEBKIT_API guint
 webkit_get_minor_version                     (void);
+WEBKIT_API WebKitSettings *
+webkit_web_view_get_settings                 (WebKitWebView *web_view);
+// The policy is the WebKitHardwareAccelerationPolicy enum; 2 is WEBKIT_HARDWARE_ACCELERATION_POLICY_NEVER.
+WEBKIT_API void
+webkit_settings_set_hardware_acceleration_policy(WebKitSettings *settings, int policy);
 }
 #endif
 
@@ -451,6 +456,16 @@ bool WebView::SupportsForceSharedMemory()
     return major > 2 || (major == 2 && minor >= 44);
 #else
     return false;
+#endif
+}
+
+void WebView::DisableHardwareAcceleration(wxWebView *webView)
+{
+#ifdef __linux__
+    if (auto *view = webView ? static_cast<WebKitWebView *>(webView->GetNativeBackend()) : nullptr)
+        webkit_settings_set_hardware_acceleration_policy(webkit_web_view_get_settings(view), 2);
+#else
+    (void) webView;
 #endif
 }
 
