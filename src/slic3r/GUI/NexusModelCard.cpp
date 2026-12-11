@@ -20,10 +20,6 @@
 #include "libslic3r/Utils.hpp"
 #include "wxExtensions.hpp"
 
-#ifdef __WXGTK__
-#include <gtk/gtk.h>
-#endif
-
 #include <boost/filesystem/path.hpp>
 #include <boost/nowide/fstream.hpp>
 #include <nlohmann/json.hpp>
@@ -326,11 +322,18 @@ bool NexusModelCard::build_web_content(wxWindow* parent)
         push_web_state();
     });
     m_web->Bind(wxEVT_WEBVIEW_SCRIPT_MESSAGE_RECEIVED, &NexusModelCard::on_web_message, this);
-#ifdef __WXGTK__
-    // The page never scrolls: the wheel scrolls the sidebar. WebKitGTK passes the wheel neither to the page nor
-    // to wx, so it is taken from GTK before WebKit sees it. Elsewhere the page sends it (nexus_card_wheel).
-    g_signal_connect(m_web->GetHandle(), "scroll-event", G_CALLBACK(on_gtk_scroll), this);
-#endif
+    // The page never scrolls: the wheel scrolls the sidebar. Where wx gets the web view's wheel (on Linux, whose
+    // web view sits in a scrolled window that would swallow it), it scrolls the sidebar here and never reaches the
+    // page; elsewhere the page sends it (nexus_card_wheel). A wheel event sent on to the sidebar would not do: wxGTK
+    // leaves a scrolled window's wheel to GTK.
+    m_web->Bind(wxEVT_MOUSEWHEEL, [this](wxMouseEvent& e) {
+        static constexpr double NOTCH = 50.; // DIP per wheel notch, about a browser's
+        if (e.GetWheelAxis() != wxMOUSE_WHEEL_VERTICAL || e.GetWheelDelta() == 0) {
+            e.Skip();
+            return;
+        }
+        scroll_sidebar(-double(e.GetWheelRotation()) / e.GetWheelDelta() * NOTCH);
+    });
 
     // The page is local and opens nothing itself; links go to the system browser.
     m_web->Bind(wxEVT_WEBVIEW_NAVIGATING, [](wxWebViewEvent& evt) {
@@ -447,25 +450,6 @@ void NexusModelCard::scroll_sidebar(double dy)
         }
 }
 
-#ifdef __WXGTK__
-// A wheel turn over the web view scrolls the sidebar; a wx wheel event would not, as wxGTK leaves the wheel of a
-// scrolled window to GTK.
-gboolean NexusModelCard::on_gtk_scroll(GtkWidget*, GdkEventScroll* event, gpointer card)
-{
-    static constexpr double NOTCH = 50.; // DIP per wheel notch, about a browser's
-    double steps = 0.; // notches down
-    if (event->direction == GDK_SCROLL_DOWN)
-        steps = 1.;
-    else if (event->direction == GDK_SCROLL_UP)
-        steps = -1.;
-    else if (event->direction == GDK_SCROLL_SMOOTH)
-        steps = event->delta_y;
-    else
-        return FALSE; // a sideways turn: the page's
-    static_cast<NexusModelCard*>(card)->scroll_sidebar(steps * NOTCH);
-    return TRUE;
-}
-#endif
 
 void NexusModelCard::on_web_click(const std::string& id)
 {

@@ -6,10 +6,6 @@
 
 #include <wx/string.h>
 
-#ifdef __WXGTK__
-#include <gtk/gtk.h>
-#endif
-
 #include <functional>
 #include <vector>
 
@@ -60,9 +56,6 @@ private:
     void on_web_message(wxWebViewEvent& evt);
     void on_web_click(const std::string& id);
     void scroll_sidebar(double dy);
-#ifdef __WXGTK__
-    static gboolean on_gtk_scroll(GtkWidget* widget, GdkEventScroll* event, gpointer card);
-#endif
     void toggle();
     void update_recent();
     void update_gallery_height();
