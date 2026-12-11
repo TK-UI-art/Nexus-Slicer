@@ -20,6 +20,10 @@
 #include "libslic3r/Utils.hpp"
 #include "wxExtensions.hpp"
 
+#ifdef __WXGTK__
+#include <gtk/gtk.h>
+#endif
+
 #include <boost/filesystem/path.hpp>
 #include <boost/nowide/fstream.hpp>
 #include <nlohmann/json.hpp>
@@ -322,10 +326,11 @@ bool NexusModelCard::build_web_content(wxWindow* parent)
         push_web_state();
     });
     m_web->Bind(wxEVT_WEBVIEW_SCRIPT_MESSAGE_RECEIVED, &NexusModelCard::on_web_message, this);
-    // The page never scrolls: the wheel scrolls the sidebar, as over the Process card's page. Where the toolkit
-    // gives the web view's wheel to wx (Linux), it goes to the sidebar here and never reaches the page; elsewhere
-    // the page sends it (nexus_card_wheel).
-    m_web->Bind(wxEVT_MOUSEWHEEL, [this](wxMouseEvent& e) { m_parent->GetEventHandler()->ProcessEvent(e); });
+#ifdef __WXGTK__
+    // The page never scrolls: the wheel scrolls the sidebar. WebKitGTK passes the wheel neither to the page nor
+    // to wx, so it is taken from GTK before WebKit sees it. Elsewhere the page sends it (nexus_card_wheel).
+    g_signal_connect(m_web->GetHandle(), "scroll-event", G_CALLBACK(on_gtk_scroll), this);
+#endif
 
     // The page is local and opens nothing itself; links go to the system browser.
     m_web->Bind(wxEVT_WEBVIEW_NAVIGATING, [](wxWebViewEvent& evt) {
@@ -435,6 +440,32 @@ void NexusModelCard::on_web_message(wxWebViewEvent& evt)
             }
     }
 }
+
+#ifdef __WXGTK__
+// A wheel turn over the web view, as a wheel event of the sidebar: it scrolls as under a native card.
+gboolean NexusModelCard::on_gtk_scroll(GtkWidget*, GdkEventScroll* event, gpointer card_ptr)
+{
+    auto*  card  = static_cast<NexusModelCard*>(card_ptr);
+    double steps = 0.; // notches down
+    if (event->direction == GDK_SCROLL_DOWN)
+        steps = 1.;
+    else if (event->direction == GDK_SCROLL_UP)
+        steps = -1.;
+    else if (event->direction == GDK_SCROLL_SMOOTH)
+        steps = event->delta_y;
+    else
+        return FALSE; // a sideways turn: the page's
+    wxMouseEvent wheel(wxEVT_MOUSEWHEEL);
+    wheel.SetEventObject(card->m_parent);
+    wheel.m_wheelAxis       = wxMOUSE_WHEEL_VERTICAL;
+    wheel.m_wheelDelta      = 120;
+    wheel.m_wheelRotation   = int(std::lround(-steps * 120.));
+    wheel.m_linesPerAction  = 3;
+    if (wheel.m_wheelRotation != 0)
+        card->m_parent->GetEventHandler()->ProcessEvent(wheel);
+    return TRUE;
+}
+#endif
 
 void NexusModelCard::on_web_click(const std::string& id)
 {
