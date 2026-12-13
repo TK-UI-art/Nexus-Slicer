@@ -253,6 +253,8 @@ set(SLIC3R_GUI_SOURCES
     GUI/GUI_Colors.hpp
     GUI/NexusCard.hpp
     GUI/NexusModelCard.cpp
+    GUI/NexusModelDiscover.cpp
+    GUI/NexusModelDiscover.hpp
     GUI/NexusModelSites.cpp
     GUI/NexusModelSites.hpp
     GUI/NexusModelCard.hpp

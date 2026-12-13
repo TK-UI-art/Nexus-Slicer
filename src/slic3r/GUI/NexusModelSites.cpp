@@ -48,6 +48,16 @@ void NexusModelSites::open(Site site)
     s_instance->Raise();
 }
 
+void NexusModelSites::open_url(const wxString& url)
+{
+    if (s_instance == nullptr)
+        s_instance = new NexusModelSites(wxGetApp().mainframe);
+    if (s_instance->m_browser != nullptr)
+        WebView::LoadUrl(s_instance->m_browser, url);
+    s_instance->Show();
+    s_instance->Raise();
+}
+
 NexusModelSites::NexusModelSites(wxWindow* parent)
     : DPIFrame(parent, wxID_ANY, _L("Models"), wxDefaultPosition, wxDefaultSize, wxDEFAULT_FRAME_STYLE | wxFRAME_FLOAT_ON_PARENT)
 {

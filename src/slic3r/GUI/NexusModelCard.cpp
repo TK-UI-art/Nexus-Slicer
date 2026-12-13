@@ -6,6 +6,7 @@
 #include "I18N.hpp"
 #include "MainFrame.hpp"
 #include "NexusCard.hpp"
+#include "NexusModelDiscover.hpp"
 #include "NexusModelSites.hpp"
 #include "NexusTheme.hpp"
 #include "NexusTile.hpp"
@@ -370,6 +371,8 @@ void NexusModelCard::push_web_state()
 
     json projects = json::array({icon_tile("new", _L("New Project"), "nexus_tile_new"),
                                  icon_tile("open", _L("Open"), "nexus_tile_open", _L("Open a project or import models"))});
+    if (NexusModelDiscover::available())
+        projects.push_back(icon_tile("discover", _L("Discover"), "nexus_tile_discover", _L("Discover models from the model platforms")));
     json sites    = json::array({icon_tile("site:0", wxString::FromUTF8("MakerWorld"), "nexus_tile_web"),
                                  icon_tile("site:1", wxString::FromUTF8("Printables"), "nexus_tile_web"),
                                  icon_tile("site:2", wxString::FromUTF8("Thingiverse"), "nexus_tile_web")});
@@ -399,7 +402,7 @@ void NexusModelCard::push_web_state()
         {"card", utf8(nexus_card_colour().GetAsString(wxC2S_HTML_SYNTAX))},
         {"more", utf8(_L("Show more"))},
         {"less", utf8(_L("Show less"))},
-        {"sections", json::array({json{{"cols", 2}, {"tiles", projects}}, json{{"cols", 3}, {"tiles", sites}}})},
+        {"sections", json::array({json{{"cols", int(projects.size())}, {"tiles", projects}}, json{{"cols", 3}, {"tiles", sites}}})},
         {"gallery", gallery},
     };
     // ASCII only, so no character of a name can end the script.
@@ -461,6 +464,8 @@ void NexusModelCard::on_web_click(const std::string& id)
         plater()->new_project();
     else if (id == "open")
         plater()->add_file();
+    else if (id == "discover")
+        NexusModelDiscover::open();
     else if (long site = index("site:"); site >= 0 && site <= 2)
         NexusModelSites::open(site == 0 ? NexusModelSites::Site::MakerWorld :
                               site == 1 ? NexusModelSites::Site::Printables :

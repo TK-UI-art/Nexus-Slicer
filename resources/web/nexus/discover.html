@@ -1,0 +1,321 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Nexus: the "Discover models" window (NexusModelDiscover.cpp), a wall of model pictures in the manner of Pinterest.
+  Only the pictures show; the name, author, likes and a load button appear over a picture under the pointer, and a
+  click opens the details. The slicer fetches the models and answers with
+    nexusDiscover.init(state)        the strings, the theme and the platforms
+    nexusDiscover.results(r)         {seq, page, items[], more} for a search
+    nexusDiscover.details(d)         {id, license, downloads, description} for an opened model
+    nexusDiscover.failed(f)          {seq, message, needKey}
+  An item is {id, platform, title, author, avatar, image, url, likes}. The page sends JSON messages:
+    {command:"discover_ready"}
+    {command:"discover_search", q, sort, page, seq}
+    {command:"discover_details", id}
+    {command:"discover_load", id}          put the model on the plate
+    {command:"discover_open", url}         show the model's page in the slicer's browser window
+    {command:"discover_site", site}        a platform without a search here: its website
+    {command:"discover_key", key}          the Thingiverse app token the user entered
+-->
+<style>
+:root{--bg:#f4f4f4;--tile:#e0e0e0;--ink:#262626;--mute:#5f5f5f;--line:#a8a8a8;--acc:#69e84a;--on-acc:#101010;
+      --panel:#ffffff;--shade:rgba(0,0,0,.55);--e-out:cubic-bezier(.2,.8,.2,1)}
+:root[data-theme="dark"]{--bg:#18191b;--tile:#2a2b2f;--ink:#e8e8e8;--mute:#a0a2a6;--line:#55575c;--panel:#2a2b2f;--shade:rgba(0,0,0,.7)}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+          font:14px/1.35 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Ubuntu,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 20px 8px;display:flex;flex-direction:column;gap:10px}
+.search{display:flex;align-items:center;gap:10px;background:var(--tile);border-radius:999px;padding:0 18px;height:46px}
+.search svg{flex:none;color:var(--mute)}
+.search input{all:unset;flex:1;min-width:0;height:44px;font-size:15px}
+.search input::placeholder{color:var(--mute)}
+.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{all:unset;cursor:pointer;height:38px;padding:0 15px;border-radius:999px;font-weight:600;display:flex;align-items:center;gap:6px}
+.chip:hover{background:var(--tile)}
+.chip.on{background:var(--ink);color:var(--bg)}
+.chip .ext{opacity:.6;font-weight:400}
+.chip:focus-visible,.pin:focus-visible,.btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.sort{margin-left:auto;color:var(--mute)}
+.sort select{font:inherit;color:var(--ink);background:var(--tile);border:none;border-radius:999px;height:38px;padding:0 12px}
+#wall{padding:6px 16px 24px;columns:230px;column-gap:16px}
+.pin{all:unset;display:block;position:relative;break-inside:avoid;margin-bottom:16px;border-radius:16px;overflow:hidden;
+     background:var(--tile);cursor:zoom-in;width:100%}
+.pin img{display:block;width:100%;min-height:120px;object-fit:cover;transition:filter .15s ease}
+.pin .ov{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:12px;
+         opacity:0;transition:opacity .15s ease;pointer-events:none}
+.pin:hover img,.pin:focus-visible img{filter:brightness(.78)}
+.pin:hover .ov,.pin:focus-visible .ov{opacity:1}
+.ov .top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.tag{font-size:12px;font-weight:600;padding:5px 10px;border-radius:999px;background:#fff;color:#262626;display:flex;align-items:center;gap:6px}
+.tag i{width:8px;height:8px;border-radius:50%;display:block}
+.btn{all:unset;cursor:pointer;pointer-events:auto;height:38px;padding:0 15px;border-radius:999px;background:var(--acc);color:var(--on-acc);
+     font-weight:600;display:flex;align-items:center;justify-content:center;transition:transform .1s ease}
+.btn:active{transform:scale(.97)}
+.ov .bot{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);display:flex;flex-direction:column;gap:3px}
+.ov .bot b{font-size:14px;line-height:1.3}
+.ov .bot span{font-size:12px}
+.msg{max-width:440px;margin:60px auto;text-align:center;color:var(--mute);display:flex;flex-direction:column;gap:12px;align-items:center}
+.msg h2{margin:0;color:var(--ink);font-size:18px}
+.msg input{all:unset;width:100%;height:44px;border-radius:12px;background:var(--tile);padding:0 14px;color:var(--ink);text-align:left}
+.msg a{color:inherit}
+#more{height:40px}
+#modal{position:fixed;inset:0;z-index:10;background:var(--shade);display:none;align-items:center;justify-content:center;padding:24px}
+#modal.open{display:flex;animation:fade .15s ease}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.dlg{background:var(--panel);border-radius:28px;overflow:auto;display:flex;flex-wrap:wrap;width:100%;max-width:920px;max-height:100%;
+     box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.dlg .pic{flex:1 1 360px;min-height:320px;background:var(--tile);display:flex;align-items:center;justify-content:center}
+.dlg .pic img{width:100%;height:100%;max-height:560px;object-fit:contain;display:block}
+.dlg .side{flex:1 1 300px;padding:22px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.dlg h2{margin:0;font-size:22px;line-height:1.25;overflow-wrap:anywhere}
+.who{display:flex;align-items:center;gap:10px;font-weight:600}
+.who img{width:38px;height:38px;border-radius:50%;object-fit:cover;background:var(--tile)}
+.facts{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--mute)}
+.desc{color:var(--mute);font-size:13px;max-height:140px;overflow:auto;white-space:pre-line;overflow-wrap:anywhere}
+.x{all:unset;cursor:pointer;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-left:auto}
+.x:hover{background:var(--tile)}
+.link{all:unset;cursor:pointer;text-align:center;font-weight:500;padding:8px}
+.link:hover{text-decoration:underline}
+.dlg .btn{height:50px;font-size:16px}
+@media (prefers-reduced-motion:reduce){.pin img,.pin .ov,.btn,#modal.open{transition:none;animation:none}}
+</style>
+</head>
+<body>
+<header>
+  <label class="search">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+    <input id="q" type="search" autocomplete="off">
+  </label>
+  <div class="bar">
+    <nav id="chips" class="bar"></nav>
+    <label class="sort"><select id="sort"></select></label>
+  </div>
+</header>
+<main id="wall"></main>
+<div id="status"></div>
+<div id="more"></div>
+<div id="modal" role="dialog" aria-modal="true"></div>
+<script>
+(function () {
+  "use strict";
+  var S = null;             // the slicer's init state: strings (S.t), platforms, sort options
+  var seq = 0, page = 1, busy = false, more = false, items = [], openItem = null;
+
+  function post(msg) { try { window.wx.postMessage(JSON.stringify(msg)); } catch (e) { /* outside the slicer */ } }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function t(key) { return (S && S.t[key]) || key; }
+  function fmt(n) {
+    if (n == null || n === "") return "";
+    n = Number(n);
+    return n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(".", S.t.decimal || ".") + " k" : String(n);
+  }
+  function dot(platform) {
+    var p = (S.platforms || []).filter(function (x) { return x.id === platform; })[0];
+    return p ? p.color : "#888";
+  }
+  function tag(platform) {
+    var s = el("span", "tag"), i = el("i");
+    i.style.background = dot(platform);
+    s.appendChild(i);
+    s.appendChild(document.createTextNode(platform));
+    return s;
+  }
+
+  function search(reset) {
+    if (reset) { page = 1; items = []; document.getElementById("wall").textContent = ""; }
+    busy = true;
+    status(t("loading"));
+    post({command: "discover_search", q: document.getElementById("q").value.trim(),
+          sort: document.getElementById("sort").value, page: page, seq: ++seq});
+  }
+
+  function status(text, node) {
+    var st = document.getElementById("status");
+    st.textContent = "";
+    if (!text && !node) return;
+    var box = el("div", "msg");
+    if (text) box.appendChild(el("div", null, text));
+    if (node) box.appendChild(node);
+    st.appendChild(box);
+  }
+
+  function keyForm(message) {
+    var box = el("div", "msg");
+    box.appendChild(el("h2", null, t("key_title")));
+    box.appendChild(el("div", null, message || t("key_text")));
+    var input = el("input");
+    input.placeholder = t("key_placeholder");
+    input.setAttribute("aria-label", t("key_placeholder"));
+    var save = el("button", "btn", t("key_save"));
+    save.onclick = function () {
+      if (!input.value.trim()) return;
+      post({command: "discover_key", key: input.value.trim()});
+      search(true);
+    };
+    input.onkeydown = function (e) { if (e.key === "Enter") save.onclick(); };
+    var help = el("button", "link", t("key_help"));
+    help.onclick = function () { post({command: "discover_open", url: "https://www.thingiverse.com/apps/create"}); };
+    box.appendChild(input);
+    box.appendChild(save);
+    box.appendChild(help);
+    return box;
+  }
+
+  function pin(it) {
+    var b = el("button", "pin");
+    b.setAttribute("aria-label", it.title);
+    var img = el("img");
+    img.alt = "";
+    img.loading = "lazy";
+    img.src = it.image;
+    b.appendChild(img);
+    var ov = el("div", "ov"), top = el("div", "top"), load = el("span", "btn", t("load"));
+    top.appendChild(tag(it.platform));
+    load.onclick = function (e) { e.stopPropagation(); post({command: "discover_load", id: it.id}); };
+    top.appendChild(load);
+    var bot = el("div", "bot");
+    bot.appendChild(el("b", null, it.title));
+    bot.appendChild(el("span", null, it.author + (it.likes != null ? "  ·  ♥ " + fmt(it.likes) : "")));
+    ov.appendChild(top);
+    ov.appendChild(bot);
+    b.appendChild(ov);
+    b.onclick = function () { showDetails(it); };
+    return b;
+  }
+
+  function showDetails(it) {
+    openItem = it;
+    var m = document.getElementById("modal");
+    m.textContent = "";
+    m.setAttribute("aria-label", it.title);
+    var dlg = el("div", "dlg"), pic = el("div", "pic"), img = el("img");
+    img.alt = "";
+    img.src = it.image;
+    pic.appendChild(img);
+    var side = el("div", "side"), head = el("div", "bar"), x = el("button", "x");
+    x.setAttribute("aria-label", t("close"));
+    x.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    x.onclick = closeDetails;
+    head.appendChild(tag(it.platform));
+    head.appendChild(x);
+    side.appendChild(head);
+    side.appendChild(el("h2", null, it.title));
+    var who = el("div", "who");
+    if (it.avatar) { var av = el("img"); av.alt = ""; av.src = it.avatar; who.appendChild(av); }
+    who.appendChild(el("span", null, it.author));
+    side.appendChild(who);
+    var facts = el("div", "facts");
+    facts.id = "facts";
+    if (it.likes != null) facts.appendChild(el("span", null, "♥ " + fmt(it.likes) + " " + t("likes")));
+    side.appendChild(facts);
+    var desc = el("div", "desc");
+    desc.id = "desc";
+    side.appendChild(desc);
+    var grow = el("div");
+    grow.style.flex = "1";
+    side.appendChild(grow);
+    var load = el("button", "btn", t("load_plate"));
+    load.onclick = function () { post({command: "discover_load", id: it.id}); closeDetails(); };
+    var open = el("button", "link", t("open_on").replace("%1%", it.platform));
+    open.onclick = function () { post({command: "discover_open", url: it.url}); };
+    side.appendChild(load);
+    side.appendChild(open);
+    dlg.appendChild(pic);
+    dlg.appendChild(side);
+    m.appendChild(dlg);
+    m.className = "open";
+    x.focus();
+    post({command: "discover_details", id: it.id});
+  }
+
+  function closeDetails() {
+    openItem = null;
+    document.getElementById("modal").className = "";
+  }
+
+  document.getElementById("modal").addEventListener("click", function (e) { if (e.target === this) closeDetails(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && openItem) closeDetails(); });
+  document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+  var typing = null;
+  document.getElementById("q").addEventListener("input", function () {
+    clearTimeout(typing);
+    typing = setTimeout(function () { search(true); }, 400);
+  });
+  document.getElementById("sort").addEventListener("change", function () { search(true); });
+
+  // The next page once the end of the wall comes near.
+  new IntersectionObserver(function (entries) {
+    if (entries[0].isIntersecting && more && !busy && S) { page += 1; search(false); }
+  }, {rootMargin: "600px"}).observe(document.getElementById("more"));
+
+  window.nexusDiscover = {
+    init: function (state) {
+      var first = S === null;
+      S = state;
+      document.documentElement.setAttribute("data-theme", state.dark ? "dark" : "light");
+      document.getElementById("q").placeholder = t("search");
+      document.getElementById("q").setAttribute("aria-label", t("search"));
+      var sort = document.getElementById("sort");
+      sort.setAttribute("aria-label", t("sort"));
+      var chosen = sort.value;
+      sort.textContent = "";
+      state.sorts.forEach(function (s) { var o = el("option", null, s.label); o.value = s.id; sort.appendChild(o); });
+      if (chosen) sort.value = chosen;
+      var chips = document.getElementById("chips");
+      chips.textContent = "";
+      state.platforms.forEach(function (p) {
+        var c = el("button", "chip" + (p.search ? " on" : ""));
+        c.appendChild(document.createTextNode(p.id));
+        if (!p.search) {
+          c.appendChild(el("span", "ext", "↗"));
+          c.title = t("site_tip").replace("%1%", p.id);
+          c.onclick = function () { post({command: "discover_site", site: p.id}); };
+        }
+        chips.appendChild(c);
+      });
+      if (first) search(true);
+    },
+    results: function (r) {
+      if (r.seq !== seq) return;
+      busy = false;
+      more = !!r.more;
+      var wall = document.getElementById("wall");
+      r.items.forEach(function (it) { items.push(it); wall.appendChild(pin(it)); });
+      status(items.length ? "" : t("empty"));
+    },
+    details: function (d) {
+      if (!openItem || String(openItem.id) !== String(d.id)) return;
+      var facts = document.getElementById("facts");
+      if (d.downloads != null) facts.appendChild(el("span", null, fmt(d.downloads) + " " + t("downloads")));
+      if (d.license) facts.appendChild(el("span", null, t("license") + ": " + d.license));
+      if (d.description) document.getElementById("desc").textContent = d.description;
+    },
+    failed: function (f) {
+      if (f.seq != null && f.seq !== seq) return;
+      busy = false;
+      more = false;
+      if (f.needKey) {
+        document.getElementById("wall").textContent = "";
+        status("", keyForm(f.message));
+      } else {
+        var retry = el("button", "btn", t("retry"));
+        retry.onclick = function () { search(items.length === 0); };
+        status(f.message || t("error"), retry);
+      }
+    }
+  };
+  post({command: "discover_ready"});
+})();
+</script>
+</body>
+</html>

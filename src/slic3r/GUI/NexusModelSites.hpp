@@ -20,6 +20,8 @@ public:
 
     // Shows the window with `site`, creating it on first use.
     static void open(Site site);
+    // Shows the window with the page at `url`, such as a model's page on one of the sites.
+    static void open_url(const wxString& url);
 
 protected:
     void on_dpi_changed(const wxRect& suggested_rect) override;
