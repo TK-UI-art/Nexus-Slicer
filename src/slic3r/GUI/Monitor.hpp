@@ -5,6 +5,7 @@
 #include "slic3r/GUI/Widgets/Button.hpp"
 #include <wx/event.h>
 #include <wx/bookctrl.h>
+#include <wx/panel.h>
 #include "slic3r/GUI/StagedBuild.hpp"
 #include <string>
 #include <wx/notebook.h>
@@ -86,6 +87,7 @@ private:
     MediaFilePanel*     m_media_file_panel{ nullptr };
     UpgradePanel*       m_upgrade_panel{ nullptr };
     HMSPanel*           m_hms_panel{ nullptr };
+    wxPanel*            m_calibration_link{ nullptr }; // Nexus: empty page behind the Calibration entry
 
 	/* side tools */
     SideTools*      m_side_tools{nullptr};

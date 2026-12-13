@@ -18,6 +18,8 @@
 #include <vector>
 #include <string>
 #include <algorithm>
+#include <iterator>
+#include <map>
 #include <wx/brush.h>
 #include <wx/button.h>
 #include <wx/colour.h>
@@ -169,11 +171,12 @@ void ButtonsListCtrl::OnPaint(wxPaintEvent&)
     for (int idx = 0; idx < int(m_pageButtons.size()); idx++) {
         Button* btn = m_pageButtons[idx];
 
-        btn->SetBackgroundColor(idx == m_selection ? selected_btn_bg : default_btn_bg);
+        const int lit = lit_index(m_selection);
+        btn->SetBackgroundColor(idx == lit ? selected_btn_bg : default_btn_bg);
 
         wxPoint pos = btn->GetPosition();
         wxSize size = btn->GetSize();
-        const wxColour& clr = idx == m_selection ? btn_marker_color : default_btn_bg;
+        const wxColour& clr = idx == lit ? btn_marker_color : default_btn_bg;
         dc.SetPen(clr);
         dc.SetBrush(clr);
         dc.DrawRectangle(pos.x, pos.y + size.y, size.x, sz.y - size.y);
@@ -220,11 +223,11 @@ void ButtonsListCtrl::SetSelection(int sel)
         StateColor bg_color = StateColor(
         std::pair{wxColour(NEXUS_SIDEBAR_BG), (int) StateColor::Hovered}, // Nexus: Web-Slicer pill, hover shows the page grey
         std::pair{wxColour(NEXUS_CARD), (int) StateColor::Normal});
-        m_pageButtons[m_selection]->SetBackgroundColor(bg_color);
+        m_pageButtons[lit_index(m_selection)]->SetBackgroundColor(bg_color);
         StateColor text_color = StateColor(
         std::pair{wxColour("#262E30"), (int) StateColor::Normal}
         );
-        m_pageButtons[m_selection]->SetTextColor(text_color);
+        m_pageButtons[lit_index(m_selection)]->SetTextColor(text_color);
     }
 
     if (sel < 0 || sel >= static_cast<int>(m_pageButtons.size())) {
@@ -238,13 +241,13 @@ void ButtonsListCtrl::SetSelection(int sel)
     StateColor bg_color = StateColor(
         std::pair{wxColour(NEXUS_ACCENT), (int) StateColor::Hovered},
         std::pair{wxColour(NEXUS_ACCENT), (int) StateColor::Normal});
-    m_pageButtons[m_selection]->SetBackgroundColor(bg_color);
+    m_pageButtons[lit_index(m_selection)]->SetBackgroundColor(bg_color);
 
     // Nexus: dark text on the green selected tab (white on the accent is unreadable)
     StateColor text_color = StateColor(
         std::pair{wxColour(NEXUS_ON_ACCENT), (int) StateColor::Normal}
         );
-    m_pageButtons[m_selection]->SetTextColor(text_color);
+    m_pageButtons[lit_index(m_selection)]->SetTextColor(text_color);
     
     Refresh();
 }
@@ -315,6 +318,8 @@ void ButtonsListCtrl::RemovePage(size_t n)
     Button* btn = m_pageButtons[n];
     if (m_detached.erase(btn) == 0)
         m_buttons_sizer->Detach(btn);
+    for (auto it = m_highlight_as.begin(); it != m_highlight_as.end();)
+        it = it->first == btn || it->second == btn ? m_highlight_as.erase(it) : std::next(it);
     m_pageButtons.erase(m_pageButtons.begin() + n);
     m_pageLabels.erase(m_pageLabels.begin() + n); // ORCA
     m_pageIcons.erase(m_pageIcons.begin() + n);
@@ -361,6 +366,29 @@ void ButtonsListCtrl::ShowPageButton(size_t n, bool show)
     btn->Show(show);
     m_sizer->Layout();
     Refresh();
+}
+
+void ButtonsListCtrl::HighlightPageAs(size_t n, size_t as)
+{
+    if (n >= m_pageButtons.size() || as >= m_pageButtons.size())
+        return;
+    const int lit_before = lit_index(m_selection);
+    m_highlight_as[m_pageButtons[n]] = m_pageButtons[as];
+    if (m_selection == static_cast<int>(n) && lit_before != lit_index(m_selection)) {
+        m_selection = -1; // repaint the selection on the tab now lit
+        SetSelection(static_cast<int>(n));
+    }
+}
+
+int ButtonsListCtrl::lit_index(int sel) const
+{
+    if (sel < 0 || sel >= static_cast<int>(m_pageButtons.size()))
+        return sel;
+    const auto it = m_highlight_as.find(m_pageButtons[sel]);
+    if (it == m_highlight_as.end())
+        return sel;
+    const auto pos = std::find(m_pageButtons.begin(), m_pageButtons.end(), it->second);
+    return pos == m_pageButtons.end() ? sel : static_cast<int>(pos - m_pageButtons.begin());
 }
 
 size_t ButtonsListCtrl::sizer_index(size_t n) const

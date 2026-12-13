@@ -199,6 +199,16 @@ void MonitorPanel::init_tabpanel()
     m_tabpanel             = new Tabbook(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, sizer_side_tools, wxNB_LEFT | wxTAB_TRAVERSAL | wxNB_NOPAGETHEME);
     m_side_tools->set_table_panel(m_tabpanel);
     m_tabpanel->SetBackgroundColour(wxColour("#FEFFFF"));
+    // Nexus: the last entry, Calibration, opens the main window's Calibration page (MainFrame::place_calibration_page)
+    // instead of a page of its own; the entry that was lit stays lit. Bound after the Tabbook's own handler, so it runs first.
+    m_tabpanel->Bind(wxCUSTOMEVT_TABBOOK_SEL_CHANGED, [this](wxCommandEvent& evt) {
+        if (m_calibration_link && evt.GetId() == m_tabpanel->FindPage(m_calibration_link)) {
+            m_tabpanel->GetBtnsListCtrl()->SetSelection(m_tabpanel->GetSelection());
+            wxGetApp().mainframe->request_select_tab(TAB_ID_CALIBRATION);
+            return;
+        }
+        evt.Skip();
+    });
     m_tabpanel->Bind(wxEVT_BOOKCTRL_PAGE_CHANGED, [this](wxBookCtrlEvent& e) {
         auto page = m_tabpanel->GetCurrentPage();
         if (page == m_media_file_panel) {
@@ -227,6 +237,8 @@ void MonitorPanel::init_tabpanel()
     add_build_step([this] {
         m_hms_panel = new HMSPanel(m_tabpanel);
         m_tabpanel->AddPage(m_hms_panel, _L("Assistant(HMS)"), false);
+        m_calibration_link = new wxPanel(m_tabpanel);
+        m_tabpanel->AddPage(m_calibration_link, _L("Calibration"), false);
 
         std::string network_ver = Slic3r::NetworkAgent::get_version();
         if (!network_ver.empty()) {

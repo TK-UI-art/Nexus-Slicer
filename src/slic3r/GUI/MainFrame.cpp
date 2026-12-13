@@ -1667,6 +1667,7 @@ void MainFrame::init_tabpanel() {
     m_calibration_page = new LazyPage<CalibrationPanel>(m_tabpanel, TAB_ID_CALIBRATION, 30);
     m_lazy_pages.push_back(m_calibration_page);
     m_tabpanel->AddPage(TAB_ID_CALIBRATION, m_calibration_page, _L("Calibration"), "tab_calibration_active");
+    place_calibration_page();
 
     // Plugin pages are appended after the built-in tabs; their ids are namespaced
     // (plugin.<plugin_key>.<name>) so they can't collide with the built-in TAB_ID_* constants.
@@ -1684,6 +1685,23 @@ void MainFrame::init_tabpanel() {
             m_plater->on_filament_count_change(full_config.option<ConfigOptionStrings>("filament_colour")->values.size());
         }
     }
+}
+
+// Nexus: Calibration needs a connected Bambu printer, so it lives in the Device tab instead of having a tab
+// of its own: the Device page's side list opens it (MonitorPanel), and the Device tab stays lit while it shows.
+void MainFrame::place_calibration_page()
+{
+    const int calibration = m_tabpanel->FindPage(m_calibration_page);
+    if (calibration == wxNOT_FOUND)
+        return;
+    m_tabpanel->GetBtnsListCtrl()->ShowPageButton(calibration, false);
+    if (const int device = m_tabpanel->FindPage(m_monitor_page); device != wxNOT_FOUND)
+        m_tabpanel->GetBtnsListCtrl()->HighlightPageAs(calibration, device);
+}
+
+bool MainFrame::has_calibration_page() const
+{
+    return m_calibration_page && m_calibration_page->in_book();
 }
 
 // SoftFever
@@ -1732,6 +1750,7 @@ void MainFrame::show_device(bool should_use_native) {
             m_tabpanel->InsertPage(m_tabpanel->PositionAfter({TAB_ID_PROJECT}), TAB_ID_CALIBRATION, m_calibration_page,
                                    _L("Calibration"), "tab_calibration_active");
         }
+        place_calibration_page();
 
         if (want_web_device_tab) {
             if ((idx = m_tabpanel->FindPage(m_printer_view_page)) == wxNOT_FOUND) {
@@ -1782,6 +1801,7 @@ void MainFrame::show_device(bool should_use_native) {
         // append, so its position doesn't depend on the relayout() below running afterwards.
         m_tabpanel->InsertPage(m_tabpanel->PositionAfter({TAB_ID_PROJECT}), TAB_ID_CALIBRATION, m_calibration_page,
                                _L("Calibration"), "tab_calibration_active");
+        place_calibration_page();
 
 #ifdef _MSW_DARK_MODE
         wxGetApp().UpdateDarkUIWin(this);
@@ -3926,6 +3946,12 @@ void MainFrame::init_menubar_as_editor()
 
     // SoftFever calibrations
     auto calib_menu = new wxMenu();
+
+    // Nexus: the guided calibration of Bambu Lab printers, in the Device tab
+    append_menu_item(calib_menu, wxID_ANY, _L("Calibration wizard"), _L("Calibrate a connected Bambu Lab printer step by step"),
+        [this](wxCommandEvent&) { request_select_tab(TAB_ID_CALIBRATION); }, "", nullptr,
+        [this]() { return has_calibration_page(); }, this);
+    calib_menu->AppendSeparator();
 
     // Temperature
     append_menu_item(calib_menu, wxID_ANY, _L("Temperature"), _L("Temperature"),

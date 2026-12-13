@@ -498,6 +498,8 @@ public:
 
     //SoftFever
     void show_device(bool should_use_native);
+    void place_calibration_page();
+    bool has_calibration_page() const;
     // ORCA: compacts tab labels that do not fit. Nexus: runs once the pending events are handled, so that it measures
     // the bar after a whole change (a printer change swaps the device tab, then relays out the plugin tabs).
     void fit_tab_labels();

@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <initializer_list>
+#include <map>
 #include <set>
 #include <string>
 #include <vector>
@@ -49,6 +50,8 @@ public:
     void SetCompact(size_t n, bool compact); // ORCA
     // Nexus: a page without a tab button stays selectable (by name, shortcut or code).
     void ShowPageButton(size_t n, bool show);
+    // Nexus: while page n (one without a tab button) is selected, page `as`'s tab is lit instead.
+    void HighlightPageAs(size_t n, size_t as);
     wxString GetPageText(size_t n) const;
     // ORCA: the full page label, unaffected by SetCompact() blanking the button text.
     wxString GetPageLabel(size_t n) const;
@@ -73,6 +76,8 @@ private:
     std::vector<Button*>            m_pageButtons;
     std::set<Button*>               m_detached;   // Nexus: buttons of pages without a tab (ShowPageButton)
     size_t                          sizer_index(size_t n) const; // position of page n's button in the sizer
+    std::map<Button*, Button*>      m_highlight_as; // Nexus: HighlightPageAs
+    int                             lit_index(int sel) const;  // the tab lit for selected page sel
     int                             m_selection {-1};
     int                             m_btn_margin;
     int                             m_line_margin;

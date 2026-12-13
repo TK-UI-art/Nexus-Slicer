@@ -39026,3 +39026,11 @@ msgstr "Thingiverse hat den App-Token nicht angenommen. Prüfe ihn und speichere
 #, boost-format
 msgid "%1% could not be reached."
 msgstr "%1% ist nicht erreichbar."
+
+# AI Translated
+msgid "Calibration wizard"
+msgstr "Kalibrier-Assistent"
+
+# AI Translated
+msgid "Calibrate a connected Bambu Lab printer step by step"
+msgstr "Einen verbundenen Bambu-Lab-Drucker Schritt für Schritt kalibrieren"
