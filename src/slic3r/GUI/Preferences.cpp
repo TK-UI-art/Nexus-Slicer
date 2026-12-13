@@ -5,6 +5,7 @@
 #include "ColorPickerDialog.hpp"
 #include "OptionsGroup.hpp"
 #include "GUI_App.hpp"
+#include "ParamsPanel.hpp"
 #include "MainFrame.hpp"
 #include "WebViewDialog.hpp"
 #include "Plater.hpp"
@@ -1178,6 +1179,10 @@ wxBoxSizer *PreferencesDialog::create_item_checkbox(wxString title, wxString too
                 home->SendCloudProvidersInfo();
             }
         }
+        else if (param == "nexus_process_title_buttons") {
+            if (ParamsPanel* panel = wxGetApp().params_panel())
+                panel->update_title_buttons();
+        }
         // ORCA: apply the filament translucency change immediately to the currently loaded preview
         else if (param == "show_gcode_window") {
             if (wxGetApp().show_gcode_window() != app_config->get_bool(param))
@@ -2035,6 +2040,12 @@ void PreferencesDialog::create_items()
 
     auto item_mix_print_high_low_temperature = create_item_checkbox(_L("Remove mixed temperature restriction"), _L("With this option enabled, you can print materials with a large temperature difference together."), "enable_high_low_temp_mixed_printing");
     g_sizer->Add(item_mix_print_high_low_temperature);
+
+    // Nexus: the Process card's title shows these two buttons only when asked for here.
+    auto item_process_title_buttons = create_item_checkbox(_L("Show object table and preset comparison in the Process card"),
+        _L("Adds the buttons for the table of all objects' settings and for comparing presets to the title of the Process card."),
+        "nexus_process_title_buttons");
+    g_sizer->Add(item_process_title_buttons);
 
     auto item_remember_print_action = create_item_checkbox(_L("Remember last print action"), _L("If enabled, OrcaSlicer will remember the last selected option in the print button's dropdown (e.g. Print, Export plate sliced file, Export G-code file) and use it as the default on next startup."), "remember_print_action");
     g_sizer->Add(item_remember_print_action);

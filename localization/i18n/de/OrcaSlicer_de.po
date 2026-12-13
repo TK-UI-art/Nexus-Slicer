@@ -38923,3 +38923,106 @@ msgstr "Wählen, was gesliced und wie gedruckt oder exportiert wird"
 # AI Translated
 msgid "Open a project or import models"
 msgstr "Ein Projekt öffnen oder Modelle importieren"
+
+# AI Translated
+msgid "Show object table and preset comparison in the Process card"
+msgstr "Objekttabelle und Profilvergleich in der Process-Karte zeigen"
+
+# AI Translated
+msgid "Adds the buttons for the table of all objects' settings and for comparing presets to the title of the Process card."
+msgstr "Zeigt im Titel der Process-Karte die Knöpfe für die Tabelle mit den Einstellungen aller Objekte und für den Vergleich von Profilen."
+
+# AI Translated
+msgid "Discover models"
+msgstr "Modelle entdecken"
+
+# AI Translated
+msgid "Discover"
+msgstr "Entdecken"
+
+# AI Translated
+msgid "Discover models from the model platforms"
+msgstr "Modelle der Modellplattformen entdecken"
+
+# AI Translated
+msgid "Search models"
+msgstr "Modelle suchen"
+
+# AI Translated
+msgid "Sort"
+msgstr "Sortieren"
+
+# AI Translated
+msgid "Loading models…"
+msgstr "Modelle werden geladen …"
+
+# AI Translated
+msgid "No models found."
+msgstr "Keine Modelle gefunden."
+
+# AI Translated
+msgid "The models could not be loaded."
+msgstr "Die Modelle konnten nicht geladen werden."
+
+# AI Translated
+msgid "Try again"
+msgstr "Erneut versuchen"
+
+# AI Translated
+msgid "Load onto the plate"
+msgstr "Auf die Platte laden"
+
+# AI Translated
+#, boost-format
+msgid "Open on %1%"
+msgstr "Auf %1% öffnen"
+
+# AI Translated
+#, boost-format
+msgid "%1% offers no search for other programs. Opens its website."
+msgstr "%1% bietet keine Suche für andere Programme. Öffnet die Webseite."
+
+# AI Translated
+msgid "Likes"
+msgstr "Likes"
+
+# AI Translated
+msgid "Downloads"
+msgstr "Downloads"
+
+# AI Translated
+msgid "Connect Thingiverse"
+msgstr "Thingiverse verbinden"
+
+# AI Translated
+msgid "Thingiverse needs an app token for its search. Create a free app on Thingiverse and paste its token here."
+msgstr "Thingiverse braucht für die Suche einen App-Token. Lege auf Thingiverse kostenlos eine App an und füge ihren Token hier ein."
+
+# AI Translated
+msgid "Thingiverse app token"
+msgstr "Thingiverse-App-Token"
+
+# AI Translated
+msgid "Create an app on Thingiverse"
+msgstr "App auf Thingiverse anlegen"
+
+# AI Translated
+msgid "Popular"
+msgstr "Beliebt"
+
+# AI Translated
+msgid "Newest"
+msgstr "Neu"
+
+# AI Translated
+msgid "Most made"
+msgstr "Am meisten gedruckt"
+
+# AI Translated
+msgid "Thingiverse did not accept the app token. Check it and save it again."
+msgstr "Thingiverse hat den App-Token nicht angenommen. Prüfe ihn und speichere ihn erneut."
+
+# AI Translated
+#, boost-format
+msgid "%1% could not be reached."
+msgstr "%1% ist nicht erreichbar."

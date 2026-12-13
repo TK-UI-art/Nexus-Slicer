@@ -469,6 +469,7 @@ void ParamsPanel::create_layout()
         //m_mode_sizer->AddSpacer(16);
         m_mode_sizer->SetMinSize(-1, FromDIP(NEXUS_CARD_TITLE_H));
         m_top_panel->SetSizer(m_mode_sizer);
+        update_title_buttons();
         //m_left_sizer->Add( m_top_panel, 0, wxEXPAND );
     }
 
@@ -536,6 +537,20 @@ void ParamsPanel::create_layout()
 
     //this->SetSizer( m_top_sizer );
     this->Layout();
+}
+
+void ParamsPanel::update_title_buttons()
+{
+    // Nexus: the object settings table and the preset comparison stay out of the card title unless
+    // Preferences > Show object table and preset comparison in the Process card asks for them. The object table
+    // also stays in an object's context menu (Edit in Parameter Table).
+    const bool show = wxGetApp().app_config->get_bool("nexus_process_title_buttons");
+    if (m_setting_btn)
+        m_setting_btn->Show(show);
+    if (m_compare_btn)
+        m_compare_btn->Show(show);
+    if (m_top_panel)
+        m_top_panel->Layout();
 }
 
 void ParamsPanel::rebuild_panels()

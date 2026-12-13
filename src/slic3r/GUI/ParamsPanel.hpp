@@ -176,6 +176,8 @@ class ParamsPanel : public wxPanel
         void set_active_tab(wxPanel*tab);
         bool is_active_and_shown_tab(wxPanel*tab);
         void update_mode();
+        // Shows or hides the object table and preset comparison buttons of the card title, as the preference says.
+        void update_title_buttons();
         void msw_rescale();
         void switch_to_global();
         void switch_to_object(bool with_tips = false);
