@@ -3842,6 +3842,12 @@ void MainFrame::init_menubar_as_editor()
 
     // SoftFever calibrations
 
+    // Nexus: the guided calibration of Bambu Lab printers, in the Device tab
+    append_menu_item(m_topbar->GetCalibMenu(), wxID_ANY, _L("Calibration wizard"), _L("Calibrate a connected Bambu Lab printer step by step"),
+        [this](wxCommandEvent&) { request_select_tab(TAB_ID_CALIBRATION); }, "", nullptr,
+        [this]() { return has_calibration_page(); }, this);
+    m_topbar->GetCalibMenu()->AppendSeparator();
+
     // Temperature
     append_menu_item(m_topbar->GetCalibMenu(), wxID_ANY, _L("Temperature"), _L("Temperature Calibration"),
         [this](wxCommandEvent&) { run_calibration(CalibKind::Temperature); }, "", nullptr,
