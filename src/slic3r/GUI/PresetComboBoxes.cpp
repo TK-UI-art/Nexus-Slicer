@@ -1190,11 +1190,11 @@ void PlaterPresetComboBox::update()
         // The slot can lie past the colour arrays: it still lists its presets, with a blank swatch.
         std::vector<wxBitmap *> bitmaps = get_extruder_color_icons(true);
         if (m_spool_swatch_px > 0) {
-            // The slot's first colour, without alpha, takes the place of the spool icon's accent fill.
+            // The slot's first colour, without alpha, takes the place of the dot icon's accent fill.
             const auto* colours = m_preset_bundle->project_config.option<ConfigOptionStrings>("filament_colour");
             std::string colour  = colours != nullptr && m_filament_idx < int(colours->values.size()) ? colours->values[m_filament_idx] : "";
             colour              = colour.size() >= 7 && colour[0] == '#' ? colour.substr(0, 7) : "#F0F0F0";
-            clr_picker->SetBitmap(create_scaled_bitmap("nexus_spool", this, m_spool_swatch_px, false, colour));
+            clr_picker->SetBitmap(create_scaled_bitmap("nexus_filament_dot", this, m_spool_swatch_px, false, colour));
         } else if (m_filament_idx < bitmaps.size())
             clr_picker->SetBitmap(*bitmaps[m_filament_idx]);
         else

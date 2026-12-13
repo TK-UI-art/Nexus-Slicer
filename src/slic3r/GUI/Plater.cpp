@@ -939,7 +939,7 @@ struct Sidebar::priv
     std::vector<PlaterPresetComboBox*> combos_filament;
     int editing_filament = -1;
     wxBoxSizer *sizer_filaments = nullptr;
-    NexusTile*  m_add_filament_tile = nullptr; // Nexus: first tile of the filament card
+    Button*     m_add_filament_tile = nullptr; // Nexus: last row of the filament card
 
     //BBS Sidebar widgets
     wxPanel* m_panel_print_title;
@@ -3495,23 +3495,26 @@ Sidebar::Sidebar(Plater *parent)
     //bSizer_filament_content = new wxBoxSizer( wxHORIZONTAL );
 
     // Orca: Sidebar - Filament content UI: setup filament selection combos panel layout
-    // Creates a two-column grid layout for filament selection dropdowns within the scrollable panel
+    // Nexus: one row per filament slot in the first column, the Add filament row last. The second column stays
+    // empty; it is kept because the mixed filament list and Orca's code address the columns by index.
     p->sizer_filaments = new wxBoxSizer(wxHORIZONTAL);
     p->sizer_filaments->Add(new wxBoxSizer(wxVERTICAL), 1, wxEXPAND);
-    p->sizer_filaments->Add(new wxBoxSizer(wxVERTICAL), 1, wxEXPAND);
+    p->sizer_filaments->Add(new wxBoxSizer(wxVERTICAL), 0, wxEXPAND);
 
-    // Nexus: the first tile adds a filament (the title bar's add button, which it replaces); it is disabled where
+    // Nexus: the last row adds a filament (the title bar's add button, which it replaces); it is disabled where
     // the printer fixes the filament count (show_SEMM_buttons()).
-    p->m_add_filament_tile = new NexusTile(p->m_panel_filament_content, _L("Add filament"), "nexus_tile_new", 34, [this](NexusTile*) {
+    p->m_add_filament_tile = new Button(p->m_panel_filament_content, _L("Add filament"), "nexus_add_filament", 0, 16);
+    p->m_add_filament_tile->SetToolTip(_L("Add one filament"));
+    p->m_add_filament_tile->SetBackgroundColor(StateColor(std::pair{wxColour(NEXUS_CARD), (int) StateColor::Normal}));
+    p->m_add_filament_tile->SetBorderWidth(0);
+    p->m_add_filament_tile->SetFont(Label::Body_13);
+    p->m_add_filament_tile->SetCenter(false);
+    p->m_add_filament_tile->SetPaddingSize(wxSize(FromDIP(8), FromDIP(6)));
+    p->m_add_filament_tile->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
         add_filament();
         update_filaments_counter();
     });
-    p->m_add_filament_tile->SetToolTip(_L("Add one filament"));
-    {
-        auto* add_tile_sizer = new wxBoxSizer(wxHORIZONTAL);
-        add_tile_sizer->Add(p->m_add_filament_tile, 1, wxEXPAND | wxALL, FromDIP(3));
-        p->sizer_filaments->GetItem((size_t) 0)->GetSizer()->Add(add_tile_sizer, 1, wxEXPAND);
-    }
+    p->sizer_filaments->GetItem((size_t) 0)->GetSizer()->Add(p->m_add_filament_tile, 0, wxLEFT | wxTOP | wxBOTTOM, FromDIP(4));
 
     p->combos_filament.push_back(nullptr);
 
@@ -4164,8 +4167,9 @@ static wxString filament_tile_temperatures(size_t filament_idx)
     return wxString::FromUTF8(std::to_string(nozzle) + " / " + std::to_string(preset->config.opt_int(bed_key, 0)) + " \u00B0C");
 }
 
-// Nexus: a filament slot as a Web-Slicer tile: the filament as a spool in its colour (the colour picker), the
-// preset choice and the temperatures below it, the slot number and the edit button in the top corners.
+// Nexus: a filament slot as a row of the Web-Slicer's filament list: the colour dot (the colour picker), the slot
+// number, the preset choice, the temperatures and the edit button, which shows while the pointer is over the row.
+// The row is outlined in the accent colour under the pointer.
 class FilamentTile : public wxPanel
 {
 public:
@@ -4177,12 +4181,29 @@ public:
             wxAutoBufferedPaintDC dc(this);
             dc.SetBackground(wxBrush(nexus_card_colour()));
             dc.Clear();
-            wxGCDC gdc(dc);
-            gdc.SetPen(*wxTRANSPARENT_PEN);
+            wxGCDC     gdc(dc);
+            const int  line = m_hover ? std::max(1, FromDIP(2)) : 0;
+            wxRect     rect = GetClientRect().Deflate(line / 2 + 1);
+            gdc.SetPen(line > 0 ? wxPen(wxColour(NEXUS_ACCENT), line) : *wxTRANSPARENT_PEN);
             gdc.SetBrush(wxBrush(nexus_tile_colour()));
-            gdc.DrawRoundedRectangle(GetClientRect(), FromDIP(10));
+            gdc.DrawRoundedRectangle(rect, rect.height / 2.0);
         });
     }
+
+    // Under the pointer, including over the row's own controls.
+    bool update_hover()
+    {
+        const bool hover = IsShownOnScreen() && GetScreenRect().Contains(wxGetMousePosition());
+        if (hover == m_hover)
+            return false;
+        m_hover = hover;
+        Refresh();
+        return true;
+    }
+    bool hover() const { return m_hover; }
+
+private:
+    bool m_hover{false};
 };
 
 void Sidebar::init_filament_combo(PlaterPresetComboBox **combo, const int filament_idx)
@@ -4202,12 +4223,13 @@ void Sidebar::init_filament_combo(PlaterPresetComboBox **combo, const int filame
 
     const wxColour tile_bg = nexus_tile_colour();
 
-    // Top corners: the slot number, and the edit button.
+    // The slot number, before the colour dot.
     auto* number = new Label(tile, Label::Body_12, wxString::Format("%d", filament_idx + 1));
     number->SetForegroundColour(StateColor::darkModeColorFor(wxColour("#6B6B6B")));
     number->SetBackgroundColour(tile_bg);
+    number->SetMinSize(wxSize(FromDIP(14), -1));
 
-    ScalableButton* edit_btn = new ScalableButton(tile, wxID_ANY, "menu_filament");
+    ScalableButton* edit_btn = new ScalableButton(tile, wxID_ANY, "nexus_settings");
     edit_btn->SetToolTip(_L("Click to edit preset"));
     edit_btn->SetBackgroundColour(tile_bg);
     edit_btn->Bind(wxEVT_BUTTON, [this, edit_btn, combobox, filament_idx](wxCommandEvent) {
@@ -4233,67 +4255,71 @@ void Sidebar::init_filament_combo(PlaterPresetComboBox **combo, const int filame
     });
     combobox->edit_btn = edit_btn;
 
-    auto* corners = new wxBoxSizer(wxHORIZONTAL);
-    corners->Add(number, 0, wxALIGN_CENTER_VERTICAL);
-    corners->AddStretchSpacer(1);
-    corners->Add(edit_btn, 0, wxALIGN_CENTER_VERTICAL);
-
-    // The spool: the colour picker, showing the filament's colour.
+    // The colour dot: the colour picker, showing the filament's colour.
     combobox->clr_picker->SetBackgroundColour(tile_bg);
-    combobox->clr_picker->SetMinSize(wxSize(FromDIP(NEXUS_SPOOL_PX + 4), FromDIP(NEXUS_SPOOL_PX + 4)));
+    combobox->clr_picker->SetMinSize(wxSize(FromDIP(NEXUS_SPOOL_PX + 2), FromDIP(NEXUS_SPOOL_PX + 2)));
 
-    auto* temperatures = new Label(tile, Label::Body_11, filament_tile_temperatures(filament_idx));
-    temperatures->SetForegroundColour(StateColor::darkModeColorFor(wxColour("#8A8A8A")));
+    // The preset name as plain bold text on the row: no field around it.
+    const auto style_combo = [combobox] {
+        combobox->SetBorderWidth(0);
+        combobox->SetBackgroundColor(StateColor(std::pair{nexus_tile_colour(), (int) StateColor::Normal}));
+    };
+    style_combo();
+    combobox->SetFont(Label::Head_13);
+
+    auto* temperatures = new Label(tile, Label::Body_12, filament_tile_temperatures(filament_idx));
+    temperatures->SetForegroundColour(StateColor::darkModeColorFor(wxColour("#4A4A4A")));
     temperatures->SetBackgroundColour(tile_bg);
-    tile->Bind(wxEVT_IDLE, [temperatures, filament_idx, tile](wxIdleEvent& e) {
+    tile->Bind(wxEVT_IDLE, [temperatures, filament_idx, tile, edit_btn, style_combo, dark = wxGetApp().dark_mode()](wxIdleEvent& e) mutable {
         e.Skip();
         const wxString text = filament_tile_temperatures(filament_idx);
+        bool layout = false;
         if (text != temperatures->GetLabel()) {
             temperatures->SetLabel(text);
-            tile->Layout();
+            layout = true;
         }
+        // The edit button shows under the pointer; its place stays reserved, so nothing moves.
+        if (tile->update_hover()) {
+            edit_btn->Show(tile->hover());
+            layout = true;
+        }
+        if (dark != wxGetApp().dark_mode()) {
+            dark = wxGetApp().dark_mode();
+            style_combo();
+        }
+        if (layout)
+            tile->Layout();
     });
+    edit_btn->Show(false);
 
-    const int pad = FromDIP(6);
-    auto* tile_sizer = new wxBoxSizer(wxVERTICAL);
-    tile_sizer->Add(corners, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, pad);
-    tile_sizer->Add(combobox->clr_picker, 0, wxALIGN_CENTER_HORIZONTAL);
-    tile_sizer->Add(combobox, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, pad)->SetMinSize({-1, 30 * wxGetApp().em_unit() / 10});
-    tile_sizer->Add(temperatures, 0, wxALIGN_CENTER_HORIZONTAL | wxTOP | wxBOTTOM, pad / 2);
+    const int pad = FromDIP(10);
+    auto* tile_sizer = new wxBoxSizer(wxHORIZONTAL);
+    tile_sizer->Add(number, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, pad);
+    tile_sizer->Add(combobox->clr_picker, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, FromDIP(2));
+    tile_sizer->Add(combobox, 1, wxALIGN_CENTER_VERTICAL | wxLEFT, FromDIP(4))->SetMinSize({FromDIP(60), 30 * wxGetApp().em_unit() / 10});
+    tile_sizer->Add(temperatures, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, FromDIP(6));
+    tile_sizer->Add(edit_btn, 0, wxALIGN_CENTER_VERTICAL | wxLEFT | wxRIGHT | wxRESERVE_SPACE_EVEN_IF_HIDDEN, FromDIP(6));
+    tile_sizer->AddSpacer(FromDIP(4));
     tile->SetSizer(tile_sizer);
+    tile->SetMinSize(wxSize(-1, FromDIP(42)));
 
-    // Two columns of tiles after the Add filament tile, which takes the first place (see add_filament_tile_slot()).
-    auto* combo_and_btn_sizer = new wxBoxSizer(wxHORIZONTAL);
-    combo_and_btn_sizer->Add(tile, 1, wxEXPAND | wxALL, FromDIP(3));
-    const int place = filament_idx + 1;
-    auto side = place % 2;
-    auto /***/sizer_filaments = this->p->sizer_filaments->GetItem(side)->GetSizer();
-    if (side == 1 && place > 1) sizer_filaments->Remove(place / 2);
-    sizer_filaments->Add(combo_and_btn_sizer, 1, wxEXPAND);
-    if (side == 0) {
-        sizer_filaments = this->p->sizer_filaments->GetItem(1)->GetSizer();
-        sizer_filaments->AddStretchSpacer(1);
-    }
+    // One row per slot, before the Add filament row, which stays last.
+    auto* row_sizer = new wxBoxSizer(wxHORIZONTAL);
+    row_sizer->Add(tile, 1, wxEXPAND | wxALL, FromDIP(3));
+    auto* rows = this->p->sizer_filaments->GetItem((size_t) 0)->GetSizer();
+    rows->Insert(std::min<size_t>(size_t(filament_idx), rows->GetItemCount() > 0 ? rows->GetItemCount() - 1 : 0), row_sizer, 0, wxEXPAND);
 }
 
-// Removes the row of the last filament slot from the two tile columns and keeps the columns even.
+// Removes the row of the last filament slot, the one before the Add filament row.
 void Sidebar::remove_last_filament_tile()
 {
-    const int place = int(p->combos_filament.size()); // the last slot's place, after the Add filament tile
-    this->p->sizer_filaments->GetItem(place % 2)->GetSizer()->Remove(place / 2);
+    const int last = int(p->combos_filament.size()) - 1;
+    if (last >= 0)
+        this->p->sizer_filaments->GetItem((size_t) 0)->GetSizer()->Remove(last);
 }
 
-void Sidebar::balance_filament_tile_columns()
-{
-    auto   sizer_filaments0 = this->p->sizer_filaments->GetItem((size_t) 0)->GetSizer();
-    auto   sizer_filaments1 = this->p->sizer_filaments->GetItem(1)->GetSizer();
-    size_t c0               = sizer_filaments0->GetChildren().GetCount();
-    size_t c1               = sizer_filaments1->GetChildren().GetCount();
-    if (c0 < c1)
-        sizer_filaments1->Remove(c1 - 1);
-    else if (c0 > c1)
-        sizer_filaments1->AddStretchSpacer(1);
-}
+// The rows are one column now; nothing to balance. Kept for the callers that removed slots from two columns.
+void Sidebar::balance_filament_tile_columns() {}
 
 void Sidebar::remove_unused_filament_combos(const size_t current_extruder_count)
 {
@@ -5983,14 +6009,14 @@ void Sidebar::update_filaments_area_height()
     // ORCA use a height with user preference
     auto left_sizer          = p->sizer_filaments->GetItem((size_t) 0)->GetSizer();
     auto combo_sizer         = left_sizer->GetItem((size_t) 0)->GetSizer();
-    // Nexus: the Add filament tile takes the first place of the rows.
-    int  preferred_rows      = std::ceil(0.5 * (std::stoi(wxGetApp().app_config->get("filaments_area_preferred_count")) + 1));
+    // Nexus: one row per filament, and the Add filament row.
+    int  preferred_rows      = std::stoi(wxGetApp().app_config->get("filaments_area_preferred_count")) + 1;
     auto height_with_borders = combo_sizer->GetSize().GetHeight(); // gets height from sizer instead static numbers
     // fixes wxScrolledWindow not shrinks its height to content size
     auto min_size = p->m_panel_filament_content->GetSizer()->GetMinSize();
     // Nexus: a row's height from the laid out rows, with their gaps and margins: the height of the first row's combo
     // sizer missed those, and the last tiles were cut off at the bottom of the card.
-    const int content_rows = int(std::ceil(0.5 * (p->combos_filament.size() + 1)));
+    const int content_rows = int(p->combos_filament.size() + 1);
     if (content_rows > 0)
         height_with_borders = std::max(height_with_borders, (min_size.y + content_rows - 1) / content_rows);
     p->m_panel_filament_content->SetMaxSize(wxSize{-1, preferred_rows * height_with_borders});

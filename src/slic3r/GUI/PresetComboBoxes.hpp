@@ -201,8 +201,8 @@ public:
     // BBS
     wxButton* clr_picker { nullptr };
 
-    // Nexus: the colour swatch shows the filament as a spool of `px` DIP (a sidebar filament tile), or as the
-    // numbered square for 0.
+    // Nexus: the colour swatch shows the filament as a colour dot of `px` DIP (a row of the sidebar's filament
+    // card), or as the numbered square for 0.
     void set_spool_swatch(int px) { m_spool_swatch_px = px; }
 
     wxColor get_color() { return m_color; }
