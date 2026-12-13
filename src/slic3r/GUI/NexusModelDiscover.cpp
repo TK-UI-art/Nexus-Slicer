@@ -117,7 +117,7 @@ NexusModelDiscover::NexusModelDiscover(wxWindow* parent)
         m_web->Bind(wxEVT_WEBVIEW_NEWWINDOW, [](wxWebViewEvent& evt) { wxLaunchDefaultBrowser(evt.GetURL()); });
         sizer->Add(m_web, 1, wxEXPAND);
         const auto page = boost::filesystem::path(resources_dir()) / "web" / "nexus" / "discover.html";
-        WebView::LoadUrl(m_web, wxString::FromUTF8(file_url_from_path(page)));
+        WebView::LoadUrl(m_web, file_url_from_path(page));
     }
     SetSizer(sizer);
     SetMinSize(wxSize(FromDIP(560), FromDIP(480)));
